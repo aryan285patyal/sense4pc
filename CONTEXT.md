@@ -1,0 +1,25 @@
+# sense-4-pc
+
+Gives PC games that lack (or only partly have) DualSense support adaptive-trigger and HD-haptic feedback, one game at a time.
+
+## Language
+
+### Observing games
+
+**Game Adapter**:
+The per-game component that observes a running game and reports what is happening in it as Game Events. It knows nothing about how anything should feel.
+_Avoid_: plugin, integration, mod
+
+**Game Event**:
+A normalized, game-agnostic fact about the game's current state or something that just happened in it (a weapon fired, wheel slip of 0.4).
+_Avoid_: signal, message, telemetry packet
+
+### Producing feel
+
+**Effect**:
+A concrete controller output: a trigger resistance setting or a haptic waveform.
+_Avoid_: feedback, vibration, rumble
+
+**Profile**:
+User-editable data, one per game, that maps Game Events to Effects. Profiles decide how a game feels; Game Adapters only decide what happened.
+_Avoid_: config, preset, mapping file

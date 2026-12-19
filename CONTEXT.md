@@ -31,3 +31,17 @@ _Avoid_: feedback, vibration, rumble
 **Profile**:
 User-editable data, one per game, that maps Game Events to Effects. Profiles decide how a game feels; Game Adapters only decide what happened.
 _Avoid_: config, preset, mapping file
+
+**Built-in Profile**:
+A Profile that ships with sense-4-pc and is read-only to users.
+_Avoid_: default profile, stock profile
+
+**User Profile**:
+A Profile the user owns and can edit. It replaces the Built-in Profile for the same game.
+_Avoid_: custom profile, override
+
+### Testing
+
+**Recording**:
+A captured stream of Game Events from a real game session. It can be replayed through sense-4-pc without the game running.
+_Avoid_: capture, replay file, log

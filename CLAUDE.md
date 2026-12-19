@@ -6,7 +6,7 @@ A Windows app that adds DualSense adaptive triggers and HD haptics to PC games t
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `aryan285patyal/sense-4-pc`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `aryan285patyal/sense4pc`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

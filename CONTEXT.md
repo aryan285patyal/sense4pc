@@ -14,6 +14,14 @@ _Avoid_: plugin, integration, mod
 A normalized, game-agnostic fact about the game's current state or something that just happened in it (a weapon fired, wheel slip of 0.4).
 _Avoid_: signal, message, telemetry packet
 
+**Moment**:
+A Game Event reporting that something just happened (a weapon fired, the player took damage). Delivered once.
+_Avoid_: trigger (collides with the controller's triggers), action
+
+**State**:
+A Game Event reporting the current value of something that changes continuously (engine RPM, current weapon). Sent repeatedly; each one replaces the last.
+_Avoid_: telemetry, status
+
 ### Producing feel
 
 **Effect**:

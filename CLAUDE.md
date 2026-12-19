@@ -1,6 +1,6 @@
 # sense-4-pc
 
-A Windows app that adds DualSense adaptive triggers and HD haptics to PC games that don't support them natively, one game at a time.
+A Linux-first desktop app (Windows later) that adds DualSense adaptive triggers and HD haptics to PC games that don't support them natively, one game at a time.
 
 ## Agent skills
 

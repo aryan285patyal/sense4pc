@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1 · Read the USB output report</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<header class="lesson-head">
+  <div class="kicker">sense4pc · DualSense output report · Lesson 1 · about 15 minutes</div>
+  <h1>Read the USB output report</h1>
+  <p class="subtitle">Every byte that <code>trigger_probe.py</code> sends, and how to write your own.</p>
+</header>
+
+<div class="win">
+  <span class="label">Your win today</span>
+  <p>You will write a trigger-only USB report by hand, byte for byte. It changes the triggers and nothing else, so the game's rumble and lightbar survive. That is the report sense4pc must send under <a href="../../docs/adr/0001-overlay-not-exclusive-controller-owner.md">ADR&nbsp;0001</a>, where we only write and never own the controller.</p>
+</div>
+
+<h2>Why you need this</h2>
+<p>sense4pc builds its own HID output reports instead of going through DSX (<a href="../../docs/adr/0002-own-device-layer-not-dsx.md">ADR&nbsp;0002</a>). The trigger-arbitration spike (<a href="../../docs/adr/0005-trigger-arbitration-decided-by-spike.md">ADR&nbsp;0005</a>) asks whether our trigger writes survive while GTA&nbsp;V and Steam Input write to the same controller. You can only answer that if you know which bytes you are sending, and which ones you are deliberately <em>not</em> touching.</p>
+
+<h2>1 · The shape: one ID byte, then 47 bytes</h2>
+<p>On USB the main output report has ID <code>0x02</code>.<sup class="cite"><a href="#s1">1</a></sup> After the ID comes a 47-byte <em>common block</em>. Sony's own Linux driver pins its size with <code>static_assert(sizeof(struct dualsense_output_report_common) == 47)</code>.<sup class="cite"><a href="#s1">1</a></sup> Bluetooth carries the same common block under a different header, so what you learn here carries over.</p>
+<p>On Windows the length to send is 48. <code>HidP_GetCaps</code> reports <code>OutputReportByteLength</code>, which "includes the report ID, which is prepended to the report data".<sup class="cite"><a href="#s5">5</a></sup> 1&nbsp;+&nbsp;47&nbsp;=&nbsp;48. SDL also sends exactly 48 bytes on USB.<sup class="cite"><a href="#s2">2</a></sup> Your probe checks this: it only accepts a device whose <code>OutputReportByteLength</code> is 48.</p>
+<div class="note">
+  <span class="label">Sources differ</span>
+  The Linux driver pads the USB report to 63 bytes with 15 reserved bytes on the end.<sup class="cite"><a href="#s1">1</a></sup> The padding carries no data. On Windows, send the length the HID stack reports.
+</div>
+
+<h2>2 · Valid flags: "apply this field"</h2>
+<p>Bytes 1 and 2 (<code>valid_flag0</code>, <code>valid_flag1</code>) and byte 39 (<code>valid_flag2</code>) are bitmasks. Each bit tells the controller to apply one field or group of fields. Look at how Sony's driver updates the lightbar. It zeroes the whole report, then sets one flag and three colour bytes:<sup class="cite"><a href="#s1">1</a></sup></p>
+<pre><code>common->valid_flag1 |= DS_OUTPUT_VALID_FLAG1_LIGHTBAR_CONTROL_ENABLE;
+common->lightbar_red = ds->lightbar_red;   /* ...green, blue */</code></pre>
+<p>Every other field in that report is zero, rumble included, yet rumble doesn't stop each time the lightbar changes. The controller ignores a field whose flag is clear. SDL builds its reports the same way: zero everything, then OR in a bit for each field it set.<sup class="cite"><a href="#s2">2</a></sup> This is the whole trick behind a "trigger-only" report.</p>
+<p>The two bits you need today are in <code>valid_flag0</code>. Bit&nbsp;2 (<code>0x04</code>) applies the right trigger and bit&nbsp;3 (<code>0x08</code>) applies the left. dualsensectl names them <code>RIGHT_TRIGGER_MOTOR_ENABLE</code> and <code>LEFT_TRIGGER_MOTOR_ENABLE</code>.<sup class="cite"><a href="#s3">3</a></sup> The lightbar colour bit is in a different byte: bit&nbsp;2 of <code>valid_flag1</code>.<sup class="cite"><a href="#s1">1</a></sup></p>
+
+<h2>3 · The trigger blocks: 11 bytes each</h2>
+<p>Each trigger gets an 11-byte block: one <em>mode byte</em>, then ten parameter bytes.<sup class="cite"><a href="#s3">3</a></sup> In the common block the right trigger starts at offset 10 and the left at 21.<sup class="cite"><a href="#s2">2</a></sup> Add the ID byte and they sit at <strong>USB bytes 11 and 22</strong>. That is why your probe writes <code>r[11:22]</code> and <code>r[22:33]</code>. Linux names none of this. To Sony's driver these bytes are just <code>reserved2[27]</code>.<sup class="cite"><a href="#s1">1</a></sup></p>
+<p>The mode byte chooses the effect. Each mode reads the ten parameter bytes its own way:</p>
+<table>
+  <thead><tr><th class="num">Mode</th><th>Name</th><th>Parameters</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0x05</td><td>Off</td><td>All zero. "Turn the trigger effect off and return the trigger stop to the neutral position."<sup class="cite"><a href="#s4">4</a></sup></td></tr>
+    <tr><td class="num">0x21</td><td>Feedback</td><td>Zone bitmask plus packed strengths (a later lesson)<sup class="cite"><a href="#s3">3</a>,<a href="#s4">4</a></sup></td></tr>
+    <tr><td class="num">0x25</td><td>Weapon</td><td>Start/end zone and strength<sup class="cite"><a href="#s3">3</a>,<a href="#s4">4</a></sup></td></tr>
+    <tr><td class="num">0x26</td><td>Vibration</td><td>Zones, amplitudes, frequency<sup class="cite"><a href="#s3">3</a>,<a href="#s4">4</a></sup></td></tr>
+    <tr><td class="num">0x01</td><td>Simple_Feedback</td><td>Param byte 1 = start position, param byte 2 = strength, raw.<sup class="cite"><a href="#s4">4</a></sup> <em>"This is not an offical effect… It may be removed in a future DualSense firmware."</em><sup class="cite"><a href="#s4">4</a></sup></td></tr>
+  </tbody>
+</table>
+
+<h2>4 · Your probe's report, decoded</h2>
+<p>This is the exact report <code>trigger_probe.py</code> sends when you press <kbd>2</kbd> ("rigid from halfway"). Hover or tab through the bytes. The panel decodes each one, flag bits included.</p>
+<div id="probe"></div>
+<p>Only five kinds of byte are non-zero: the ID, one flag byte, and three bytes in each trigger block. Everything else is zero and its flag is clear, so the controller leaves that field alone.</p>
+
+<h2>5 · Recall it</h2>
+<p>Answer from memory first. Scroll up only after you have committed to an answer. The effort of recalling is what makes it stick.</p>
+<div id="quiz"></div>
+
+<h2>6 · Build it</h2>
+<p>Type hex into the cells (two digits, <code>00</code>–<code>FF</code>), then press <em>Check</em>. Wrong bytes get a red outline and a hint. Leave every byte you don't need at <code>00</code>. After three tries you can reveal the answer.</p>
+
+<div class="task">
+  <p class="prompt"><strong>Task A.</strong> Make the <em>left</em> trigger rigid from a quarter of the way down: <code>Simple_Feedback</code>, start position <code>0x40</code>, strength <code>0xC0</code>. Don't touch the right trigger, rumble or the lightbar.</p>
+  <div id="taskA"></div>
+</div>
+
+<div class="task">
+  <p class="prompt"><strong>Task B.</strong> Set the lightbar to pure blue (<code>00 00 FF</code>). Leave both triggers exactly as the game set them.</p>
+  <div id="taskB"></div>
+</div>
+
+<div class="task">
+  <p class="prompt"><strong>Task C.</strong> Release both triggers the way dualsensectl and Nielk1 define Off.</p>
+  <div id="taskC"></div>
+</div>
+
+<div class="warn">
+  <span class="label">A question for the spike</span>
+  <p>Compare Task C with your probe. The probe's <kbd>0</kbd> key, and its <code>finally:</code> cleanup on exit, send mode <code>0x00</code>, not <code>0x05</code>. No source read for this lesson lists <code>0x00</code> as a mode.<sup class="cite"><a href="#s3">3</a>,<a href="#s4">4</a></sup> While you run the ADR&nbsp;0005 spike, check on hardware whether the trigger really goes slack after you quit the probe. If it stays stiff, that's the reason. "Rigid" uses <code>0x01</code>, which may also disappear in a firmware update. For anything that ships, <code>0x21</code> Feedback is the supported way to get the same feel.</p>
+</div>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c">Linux <code>drivers/hid/hid-playstation.c</code></a>, written by Sony Interactive Entertainment. Search for <code>struct dualsense_output_report_common</code> and read down through <code>dualsense_output_worker</code>. That takes about ten minutes, and you will now recognise every field. Notice that the trigger blocks hide inside <code>reserved2[27]</code>.</p>
+<p>Keep the <a href="../reference/usb-output-report.html">USB output report reference sheet</a> open while you write code. It has the full byte map and all the flag bits on one printable page.</p>
+
+<div class="ask">
+  <span class="label">Ask your teacher</span>
+  Anything unclear, any byte you're unsure about, any source you don't trust? Ask in the chat. Bring your probe output or a USBPcap capture and we can decode it together. Next lesson, your choice: the <em>Feedback</em> mode's zone packing, Bluetooth framing (report <code>0x31</code> and its CRC), or reading a game's trigger writes in a USBPcap capture.
+</div>
+
+<h2>Sources</h2>
+<ol class="sources">
+  <li id="s1"><a href="https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c">Linux kernel, <code>drivers/hid/hid-playstation.c</code></a>. Copyright Sony Interactive Entertainment. Output report structs, valid-flag bits, lightbar update.</li>
+  <li id="s2"><a href="https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c">SDL, <code>src/joystick/hidapi/SDL_hidapi_ps5.c</code></a>. <code>DS5EffectsState_t</code> trigger offsets, 48-byte USB report.</li>
+  <li id="s3"><a href="https://github.com/nowrep/dualsensectl/blob/main/main.c">dualsensectl, <code>main.c</code></a>. Trigger valid-flag bits, mode + <code>param[10]</code> layout, mode constants.</li>
+  <li id="s4"><a href="https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db">John "Nielk1" Klein, <em>TriggerEffectGenerator</em> (MIT)</a>. Mode bytes, Off and Simple_Feedback layouts.</li>
+  <li id="s5"><a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidpi/ns-hidpi-_hidp_caps">Microsoft Learn, <code>HIDP_CAPS</code></a>. <code>OutputReportByteLength</code> includes the report ID.</li>
+  <li id="s6"><a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/sending-hid-reports">Microsoft Learn, <em>Sending HID reports</em></a>. User-mode apps send output reports with <code>WriteFile</code>.</li>
+</ol>
+
+<nav class="course">
+  <span>Lesson 1</span>
+  <a href="../reference/usb-output-report.html">Reference: USB output report →</a>
+</nav>
+
+<script src="../assets/report-map.js"></script>
+<script src="../assets/hex-grid.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+  // The probe's "rigid from halfway" report (key 2), exactly as trigger_only_report() builds it.
+  const probe = new Array(48).fill(0);
+  probe[0] = 0x02; probe[1] = 0x04 | 0x08;
+  [0x01, 0x80, 0xFF].forEach((b, i) => { probe[11 + i] = b; probe[22 + i] = b; });
+  HexGrid.show(document.getElementById('probe'), probe);
+
+  Quiz.mount(document.getElementById('quiz'), [
+    { q: 'In a USB output report, what does byte 0 hold?',
+      options: ['valid flag zero', 'report ID 0x02', 'right motor strength', 'trigger mode byte'],
+      answer: 1,
+      why: 'Byte 0 is the report ID, <code>0x02</code> on USB. The 47-byte common block starts at byte 1.' },
+    { q: 'The probe sets byte 1 to <code>0x0C</code>. What does that tell the controller?',
+      options: ['apply the lightbar colour', 'apply both rumble motors', 'apply the microphone LED', 'apply both trigger blocks'],
+      answer: 3,
+      why: '<code>0x0C</code> = <code>0x04 | 0x08</code>, bits 2 and 3 of <code>valid_flag0</code>: right and left trigger.' },
+    { q: 'At which USB byte index does the right trigger\'s 11-byte block start?',
+      options: ['11', '10', '12', '22'],
+      answer: 0,
+      why: 'Common-block offset 10, plus the one ID byte, gives USB byte 11. The left block starts at 22.' },
+    { q: 'Why does the probe leave <code>valid_flag1</code> (byte 2) at zero?',
+      options: ['Bluetooth requires that it stays zero', 'a zero flag1 means maximum brightness', 'so lightbar and LEDs stay untouched', 'flag1 only matters on the Edge'],
+      answer: 2,
+      why: '<code>valid_flag1</code> gates the mic LED, power save, lightbar and player LEDs. With all its bits clear, the controller ignores those fields, so the game\'s lightbar survives.' },
+    { q: 'dualsensectl and Nielk1 agree on one mode byte for Off. Which?',
+      options: ['mode 0x01, force 0', 'mode 0x05, rest zero', 'mode 0x21, zones zero', 'mode 0xFF, rest zero'],
+      answer: 1,
+      why: 'Off is <code>0x05</code> with ten zero parameter bytes. Your probe sends <code>0x00</code>, which neither source lists. See the box after the tasks.' },
+  ]);
+
+  HexGrid.exercise(document.getElementById('taskA'), {
+    target: { 0: 0x02, 1: 0x08, 22: 0x01, 23: 0x40, 24: 0xC0 },
+    hints: {
+      0: 'every USB report starts with its report ID.',
+      1: 'set only the valid_flag0 bit that applies the left trigger block.',
+      11: 'this is the right trigger block. The task leaves it alone.',
+      22: 'the left trigger mode byte. Which mode is Simple_Feedback?',
+      23: 'Simple_Feedback param byte 1 is the start position.',
+      24: 'Simple_Feedback param byte 2 is the strength.',
+    },
+  });
+  HexGrid.exercise(document.getElementById('taskB'), {
+    target: { 0: 0x02, 2: 0x04, 47: 0xFF },
+    hints: {
+      0: 'every USB report starts with its report ID.',
+      1: 'nothing in valid_flag0 should be applied. Any trigger bit here would overwrite the game\'s trigger state.',
+      2: 'the lightbar colour flag is in valid_flag1, not valid_flag0.',
+      47: 'the blue channel is the last byte of the report.',
+    },
+  });
+  HexGrid.exercise(document.getElementById('taskC'), {
+    target: { 0: 0x02, 1: 0x0C, 11: 0x05, 22: 0x05 },
+    hints: {
+      0: 'every USB report starts with its report ID.',
+      1: 'both trigger blocks must be applied, or the controller ignores them.',
+      11: 'Off, as dualsensectl and Nielk1 define it, is not 0x00.',
+      22: 'Off, as dualsensectl and Nielk1 define it, is not 0x00.',
+    },
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · DualSense USB output report (0x02)</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<header class="lesson-head">
+  <div class="kicker">sense4pc · Reference sheet</div>
+  <h1>DualSense USB output report <code>0x02</code></h1>
+  <p class="subtitle">48 bytes on Windows = 1 report ID + 47-byte common block. A field is applied only if its valid-flag bit is set.</p>
+</header>
+
+<h2>Byte map</h2>
+<table>
+  <thead><tr><th class="num">USB byte</th><th>Field</th><th>Notes</th><th>Src</th></tr></thead>
+  <tbody id="map"></tbody>
+</table>
+<p style="font-size:.9rem;color:var(--muted)">Common-block offset = USB byte − 1. Bluetooth (<code>0x31</code>) puts the same common block at byte 3, so a common field sits at its USB byte + 2.</p>
+
+<h2>Valid-flag bits</h2>
+<table>
+  <thead><tr><th class="num">Bit</th><th class="num">Mask</th><th>byte 1 · valid_flag0</th><th>byte 2 · valid_flag1</th><th>byte 39 · valid_flag2</th></tr></thead>
+  <tbody id="flags"></tbody>
+</table>
+
+<h2>Trigger block (bytes 11–21 right, 22–32 left)</h2>
+<p>Byte 0 of the block is the mode, bytes 1–10 are its parameters.</p>
+<table>
+  <thead><tr><th class="num">Mode</th><th>Name</th><th>Parameters</th><th>Src</th></tr></thead>
+  <tbody id="modes"></tbody>
+</table>
+
+<h2>Recipes</h2>
+<table>
+  <thead><tr><th>Goal</th><th>Non-zero bytes</th></tr></thead>
+  <tbody>
+    <tr><td>Both triggers Off</td><td class="num">[0]=02 [1]=0C [11]=05 [22]=05</td></tr>
+    <tr><td>Right trigger rigid from halfway (unofficial 0x01)</td><td class="num">[0]=02 [1]=04 [11]=01 [12]=80 [13]=FF</td></tr>
+    <tr><td>Lightbar colour only</td><td class="num">[0]=02 [2]=04 [45]=R [46]=G [47]=B</td></tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<p style="font-size:.95rem">
+  <strong>L</strong> <a href="https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c">Linux hid-playstation.c</a> (Sony Interactive Entertainment) ·
+  <strong>S</strong> <a href="https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c">SDL SDL_hidapi_ps5.c</a> ·
+  <strong>D</strong> <a href="https://github.com/nowrep/dualsensectl/blob/main/main.c">dualsensectl main.c</a> ·
+  <strong>N</strong> <a href="https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db">Nielk1 TriggerEffectGenerator</a> ·
+  Length: <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidpi/ns-hidpi-_hidp_caps">HIDP_CAPS.OutputReportByteLength</a> includes the report ID.
+  Linux pads USB to 63 bytes; SDL and Windows use 48.
+</p>
+
+<nav class="course">
+  <a href="../lessons/0001-read-the-usb-output-report.html">← Lesson 1: Read the USB output report</a>
+  <span></span>
+</nav>
+
+<script src="../assets/report-map.js"></script>
+<script>
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  document.getElementById('map').innerHTML = DS.fields.map(f => `
+    <tr>
+      <td class="num">${f.first === f.last ? f.first : `${f.first}–${f.last}`}</td>
+      <td><span class="sw g-${f.group}"></span><code>${esc(f.name)}</code></td>
+      <td>${esc(f.note)}</td>
+      <td class="num">${f.src}</td>
+    </tr>`).join('');
+
+  const cell = (byte, b) => { const n = DS.flagBits[byte].bits[b]; return n ? esc(n) : '<span style="color:var(--muted)">—</span>'; };
+  document.getElementById('flags').innerHTML = [0,1,2,3,4,5,6,7].map(b => `
+    <tr><td class="num">${b}</td><td class="num">0x${DS.hex(1 << b)}</td>
+    <td>${cell(1, b)}</td><td>${cell(2, b)}</td><td>${cell(39, b)}</td></tr>`).join('');
+
+  document.getElementById('modes').innerHTML = DS.triggerModes.map(m => `
+    <tr><td class="num">0x${DS.hex(m.mode)}</td>
+    <td>${m.name}${m.official ? '' : ' <em>(unofficial; firmware may drop it)</em>'}</td>
+    <td>${esc(m.params)}</td><td class="num">${m.src}</td></tr>`).join('');
+</script>
+</body>
+</html>

@@ -113,9 +113,12 @@ def pw_dualsense():
             devices.append((o["id"], props, info.get("params", {})))
         elif props.get("media.class") == "Audio/Sink":
             pos = None
-            for fmt in (info.get("params", {}).get("Format") or []):
-                pos = fmt.get("position") or pos
-            sinks.append((o["id"], props, pos or props.get("audio.position")))
+            for key in ("EnumFormat", "Format"):
+                for fmt in (info.get("params", {}).get(key) or []):
+                    pos = fmt.get("position") or pos
+            if not pos:  # props carry it as a string: "[ AUX0, AUX1, AUX2, AUX3 ]"
+                pos = [x for x in re.split(r"[\s,\[\]]+", str(props.get("audio.position", ""))) if x] or None
+            sinks.append((o["id"], props, pos))
     return devices, sinks
 
 
@@ -192,9 +195,13 @@ def cmd_pipewire():
                 return 1
         sid, props, pos = four[0]
         # Map our 4 file channels straight onto the sink's positions, no remixing.
-        cmap = ",".join(pos) if isinstance(pos, list) and len(pos) == 4 else "FL,FR,RL,RR"
+        # stream.dont-remix links channel N to port N, so file channel 3 can only land on sink channel 3.
+        if not (isinstance(pos, list) and len(pos) == 4):
+            print(f"Sink channel positions unknown ({pos!r}); refusing to guess a mapping.")
+            return 1
+        cmap = ",".join(pos)
         cmd = ["pw-play", "--target", str(props.get("node.name", sid)), "--channels", "4",
-               "--channel-map", cmap, path]
+               "--channel-map", cmap, "-P", "{ stream.dont-remix = true }", path]
         print("\n$ " + " ".join(cmd))
         print("Feel: left grip, pause, right grip, pause, sweep both, pulses both.")
         return subprocess.call(cmd)

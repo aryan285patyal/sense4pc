@@ -101,7 +101,7 @@ Save `on-shooting.pcapng` and `on-driving.pcapng` (the same activities as step 2
 | step 0: probe (Steam open, GTA closed) | open read+write OK; 1 / 2 / 0 all felt right, 2026-12-19 |
 | 4-channel playback on ALSA | yes (FL FR RL RR), 2026-12-19 |
 | PipeWire default profile | HiFi, mono sink only; pro-audio needed |
-| ch 3–4 felt via PipeWire (pro-audio)? | |
+| ch 3–4 felt via PipeWire (pro-audio)? | yes: ch 3 = left grip, ch 4 = right grip, speaker silent (needs AUX0–3 mapping, no remix), 2026-12-19 |
 | ch 3–4 felt via raw ALSA? | |
 | off-baseline trigger writes/s | |
 | off-idle trigger writes/s | |

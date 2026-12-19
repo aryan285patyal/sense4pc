@@ -3,17 +3,18 @@
 Question: how often does GTA V Enhanced send DualSense output reports that
 write the trigger fields? (Each such write overwrites our Effect under ADR 0001.)
 
-Reads USBPcap captures (.pcap from USBPcapCMD, or .pcapng saved by Wireshark),
-finds DualSense USB output reports (report 0x02, 48 bytes) sent either as
-interrupt OUT transfers (WriteFile) or SET_REPORT control transfers
-(HidD_SetOutputReport), and reports, per capture:
+Reads Linux usbmon captures (.pcapng from dumpcap/Wireshark on usbmonN,
+link types 220 and 189). USBPcap captures from Windows still work, for the
+later Windows Device layer. Finds DualSense USB output reports (report 0x02,
+48 bytes) sent either as interrupt OUT transfers (hidraw write) or SET_REPORT
+control transfers (HIDIOCSOUTPUT / HidD_SetOutputReport), and reports, per capture:
   - output reports/s
   - trigger writes/s   (valid_flag0 has 0x04 R2 or 0x08 L2 set: overwrites ours)
   - trigger changes/s  (the written trigger bytes differ from the previous write)
   - gaps between trigger writes, a per-second timeline, and the distinct effects seen
 
-Record one capture per activity (idle.pcap, shooting.pcap, driving.pcap) and run:
-    python prototypes/trigger-arbitration/analyse_capture.py idle.pcap shooting.pcap driving.pcap
+Record one capture per activity (idle, shooting, driving) and run:
+    python3 prototypes/trigger-arbitration/analyse_capture.py off-idle.pcapng off-shooting.pcapng ...
 Options: --device BUS.ADDR to pick a device when several look like a DualSense.
 """
 
@@ -23,6 +24,8 @@ import sys
 from collections import Counter, defaultdict
 
 LINKTYPE_USBPCAP = 249
+LINKTYPE_USB_LINUX = 189          # 48-byte usbmon header
+LINKTYPE_USB_LINUX_MMAPPED = 220  # 64-byte usbmon header (what dumpcap writes)
 REPORT_LEN = 48
 R2 = slice(11, 22)
 L2 = slice(22, 33)
@@ -88,6 +91,9 @@ def output_reports(path):
     """Yields (t, (bus, device), via, report_bytes) for every 48-byte report 0x02 sent host->device."""
     pending_setup = {}
     for t, linktype, pkt in read_packets(path):
+        if linktype in (LINKTYPE_USB_LINUX, LINKTYPE_USB_LINUX_MMAPPED):
+            yield from _usbmon(t, linktype, pkt)
+            continue
         if linktype != LINKTYPE_USBPCAP or len(pkt) < 27:
             continue
         hlen, irp = struct.unpack_from("<HQ", pkt, 0)
@@ -115,6 +121,33 @@ def output_reports(path):
                     yield t, (bus, dev), "SET_REPORT", payload
 
 
+def _usbmon(t, linktype, pkt):
+    """Linux usbmon: host->device data rides on the Submit ('S') event.
+
+    Header (host byte order, little-endian on x86): id u64, type u8, xfer_type u8,
+    epnum u8, devnum u8, busnum u16, flag_setup i8, flag_data i8, ts_sec i64,
+    ts_usec i32, status i32, length u32, len_cap u32, setup[8]
+    (+ interval, start_frame, xfer_flags, ndesc for the mmapped 64-byte form).
+    """
+    hlen = 64 if linktype == LINKTYPE_USB_LINUX_MMAPPED else 48
+    if len(pkt) < hlen:
+        return
+    ev, xfer, ep, dev, bus = pkt[8], pkt[9], pkt[10], pkt[11], struct.unpack_from("<H", pkt, 12)[0]
+    flag_setup = pkt[14]
+    if ev != ord("S") or ep & 0x80:  # only submits towards the device
+        return
+    payload = pkt[hlen:]
+    if xfer == 1:  # interrupt OUT
+        if len(payload) == REPORT_LEN and payload[0] == 0x02:
+            yield t, (bus, dev), "interrupt", payload
+    elif xfer == 2 and flag_setup == 0:  # control, setup packet present
+        setup = pkt[40:48]
+        bm, breq, wval = setup[0], setup[1], struct.unpack_from("<H", setup, 2)[0]
+        if bm == 0x21 and breq == 0x09 and (wval >> 8) == 0x02:
+            if len(payload) >= REPORT_LEN and payload[0] == 0x02:
+                yield t, (bus, dev), "SET_REPORT", payload[:REPORT_LEN]
+
+
 # --- analysis ---------------------------------------------------------------
 
 def describe_effect(b):
@@ -127,7 +160,7 @@ def analyse(path, device=None):
         by_dev[dev].append((t, via, r))
     print(f"\n=== {path}")
     if not by_dev:
-        print("  no DualSense USB output reports found (wrong USBPcap root hub? Bluetooth?)")
+        print("  no DualSense USB output reports found (wrong usbmon bus? Bluetooth? GTA not using hidraw?)")
         return
     for dev, reps in sorted(by_dev.items()):
         print(f"  device {dev[0]}.{dev[1]}: {len(reps)} candidate output reports")

@@ -3,144 +3,97 @@
 Question: while Steam Input holds the DualSense, do our trigger-only HID output
 reports still reach the controller and change the resistance?
 
-Opens the DualSense (USB) the same way the real app would (CreateFile +
-WriteFile on the HID device path, shared read/write) and sends report 0x02 with
+Linux: finds the DualSense's /dev/hidrawN through sysfs (USB only), opens it
+the way the real Device layer would (ADR 0006), and writes report 0x02 with
 only the two trigger valid-flags set, so rumble, lightbar and LEDs are untouched.
 
-Run:  python prototypes/trigger-arbitration/trigger_probe.py
+hidraw has no exclusive open, so Steam cannot lock us out. What can happen is
+that Steam (or GTA) keeps writing its own trigger fields and overwrites ours:
+that is what the feel test and the captures answer.
+
+Run:  python3 prototypes/trigger-arbitration/trigger_probe.py [/dev/hidrawN]
 Keys: 1 = rigid (full), 2 = rigid from halfway, 0 = off,
       h = toggle hold (re-send current effect every 100 ms), q = quit
 """
 
-import ctypes
-import ctypes.wintypes as wt
-import msvcrt
+import errno
+import glob
+import os
+import select
+import sys
+import termios
 import time
+import tty
 
 SONY_VID = 0x054C
 DUALSENSE_PIDS = {0x0CE6: "DualSense", 0x0DF2: "DualSense Edge"}
+BUS_USB, BUS_BLUETOOTH = 0x0003, 0x0005
 USB_OUTPUT_REPORT_LEN = 48
 
-# --- Windows HID plumbing (minimal) -----------------------------------------
 
-setupapi = ctypes.WinDLL("setupapi", use_last_error=True)
-hid = ctypes.WinDLL("hid", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+# --- finding the device -----------------------------------------------------
 
-
-class GUID(ctypes.Structure):
-    _fields_ = [("Data1", wt.DWORD), ("Data2", wt.WORD), ("Data3", wt.WORD), ("Data4", ctypes.c_ubyte * 8)]
-
-
-class SP_DEVICE_INTERFACE_DATA(ctypes.Structure):
-    _fields_ = [("cbSize", wt.DWORD), ("InterfaceClassGuid", GUID), ("Flags", wt.DWORD), ("Reserved", ctypes.c_void_p)]
-
-
-class HIDD_ATTRIBUTES(ctypes.Structure):
-    _fields_ = [("Size", wt.ULONG), ("VendorID", wt.USHORT), ("ProductID", wt.USHORT), ("VersionNumber", wt.USHORT)]
-
-
-class HIDP_CAPS(ctypes.Structure):
-    _fields_ = [
-        ("Usage", wt.USHORT), ("UsagePage", wt.USHORT),
-        ("InputReportByteLength", wt.USHORT), ("OutputReportByteLength", wt.USHORT),
-        ("FeatureReportByteLength", wt.USHORT), ("Reserved", wt.USHORT * 17),
-        ("rest", wt.USHORT * 10),
-    ]
+def hidraw_devices():
+    """Yields (dev_path, bus, vid, pid, name) for every hidraw node."""
+    for sys_path in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        info = {}
+        try:
+            with open(os.path.join(sys_path, "device", "uevent")) as f:
+                for line in f:
+                    k, _, v = line.strip().partition("=")
+                    info[k] = v
+        except OSError:
+            continue
+        hid_id = info.get("HID_ID", "")  # e.g. 0003:0000054C:00000CE6
+        try:
+            bus, vid, pid = (int(x, 16) for x in hid_id.split(":"))
+        except ValueError:
+            continue
+        yield "/dev/" + os.path.basename(sys_path), bus, vid, pid, info.get("HID_NAME", "?")
 
 
-DIGCF_PRESENT, DIGCF_DEVICEINTERFACE = 0x2, 0x10
-GENERIC_READ, GENERIC_WRITE = 0x80000000, 0x40000000
-FILE_SHARE_READ, FILE_SHARE_WRITE = 0x1, 0x2
-OPEN_EXISTING = 3
-INVALID_HANDLE = ctypes.c_void_p(-1).value
-
-setupapi.SetupDiGetClassDevsW.restype = ctypes.c_void_p
-setupapi.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(GUID), wt.LPCWSTR, wt.HWND, wt.DWORD]
-setupapi.SetupDiEnumDeviceInterfaces.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(GUID), wt.DWORD, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA)]
-setupapi.SetupDiGetDeviceInterfaceDetailW.argtypes = [ctypes.c_void_p, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA), ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
-setupapi.SetupDiDestroyDeviceInfoList.argtypes = [ctypes.c_void_p]
-kernel32.CreateFileW.restype = ctypes.c_void_p
-kernel32.CreateFileW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD, wt.HANDLE]
-kernel32.WriteFile.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
-kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-hid.HidD_GetAttributes.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDD_ATTRIBUTES)]
-hid.HidD_GetPreparsedData.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
-hid.HidD_FreePreparsedData.argtypes = [ctypes.c_void_p]
-hid.HidP_GetCaps.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDP_CAPS)]
+def open_dev(path):
+    for flags, label in ((os.O_RDWR, "read+write"), (os.O_WRONLY, "write-only")):
+        try:
+            return os.open(path, flags | os.O_NONBLOCK), label
+        except OSError as e:
+            print(f"  open {label}: FAILED {errno.errorcode.get(e.errno, e.errno)} ({e.strerror})")
+            if e.errno == errno.EACCES:
+                print("  -> no permission. Steam's 60-steam-input.rules should grant it; "
+                      "replug the controller, or check `ls -l` on the node.")
+    return None, None
 
 
-def hid_device_paths():
-    guid = GUID()
-    hid.HidD_GetHidGuid(ctypes.byref(guid))
-    devs = setupapi.SetupDiGetClassDevsW(ctypes.byref(guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE)
-    paths, i = [], 0
-    try:
-        while True:
-            iface = SP_DEVICE_INTERFACE_DATA(cbSize=ctypes.sizeof(SP_DEVICE_INTERFACE_DATA))
-            if not setupapi.SetupDiEnumDeviceInterfaces(devs, None, ctypes.byref(guid), i, ctypes.byref(iface)):
-                break
-            i += 1
-            needed = wt.DWORD()
-            setupapi.SetupDiGetDeviceInterfaceDetailW(devs, ctypes.byref(iface), None, 0, ctypes.byref(needed), None)
-            buf = ctypes.create_string_buffer(needed.value)
-            # cbSize of SP_DEVICE_INTERFACE_DETAIL_DATA_W: 8 on 64-bit, 6 on 32-bit
-            ctypes.c_uint32.from_buffer(buf).value = 8 if ctypes.sizeof(ctypes.c_void_p) == 8 else 6
-            if setupapi.SetupDiGetDeviceInterfaceDetailW(devs, ctypes.byref(iface), buf, needed, None, None):
-                paths.append(ctypes.wstring_at(ctypes.addressof(buf) + 4))
-    finally:
-        setupapi.SetupDiDestroyDeviceInfoList(devs)
-    return paths
-
-
-def open_path(path, access):
-    h = kernel32.CreateFileW(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, 0, None)
-    return (None, ctypes.get_last_error()) if h in (None, INVALID_HANDLE) else (h, 0)
-
-
-def describe(h):
-    attrs = HIDD_ATTRIBUTES(Size=ctypes.sizeof(HIDD_ATTRIBUTES))
-    hid.HidD_GetAttributes(h, ctypes.byref(attrs))
-    caps, pp = HIDP_CAPS(), ctypes.c_void_p()
-    if hid.HidD_GetPreparsedData(h, ctypes.byref(pp)):
-        hid.HidP_GetCaps(pp, ctypes.byref(caps))
-        hid.HidD_FreePreparsedData(pp)
-    return attrs, caps
-
-
-WIN_ERRORS = {5: "ACCESS_DENIED", 32: "SHARING_VIOLATION", 2: "FILE_NOT_FOUND", 1167: "DEVICE_NOT_CONNECTED"}
-
-
-def find_dualsense():
-    """Returns (handle, path, mode, out_len). Prints every attempt."""
-    candidates = [p for p in hid_device_paths() if "vid_054c" in p.lower()]
-    if not candidates:
-        print("No Sony HID device found. Is the DualSense plugged in over USB?")
-        return None
-    for path in candidates:
-        print(f"candidate: {path}")
-        for access, label in ((GENERIC_READ | GENERIC_WRITE, "read+write"), (GENERIC_WRITE, "write-only")):
-            h, err = open_path(path, access)
-            if not h:
-                print(f"  open {label}: FAILED error={err} {WIN_ERRORS.get(err, '')}")
-                continue
-            attrs, caps = describe(h)
-            name = DUALSENSE_PIDS.get(attrs.ProductID)
-            print(f"  open {label}: OK  pid=0x{attrs.ProductID:04x} ({name or 'not a DualSense'}) "
-                  f"output report length={caps.OutputReportByteLength}")
-            if attrs.VendorID == SONY_VID and name and caps.OutputReportByteLength == USB_OUTPUT_REPORT_LEN:
-                return h, path, label
-            if name and caps.OutputReportByteLength != USB_OUTPUT_REPORT_LEN:
-                print("  -> looks like Bluetooth (or another layout). This probe is USB only.")
-            kernel32.CloseHandle(h)
+def find_dualsense(explicit=None):
+    """Returns (fd, path, access). Prints every candidate."""
+    found = False
+    for path, bus, vid, pid, name in hidraw_devices():
+        if explicit and path != explicit:
+            continue
+        if vid != SONY_VID or pid not in DUALSENSE_PIDS:
+            continue
+        found = True
+        print(f"candidate: {path}  {name}  bus=0x{bus:04x} pid=0x{pid:04x} ({DUALSENSE_PIDS[pid]})")
+        if bus == BUS_BLUETOOTH:
+            print("  -> Bluetooth. This probe is USB only (Bluetooth uses report 0x31 with a CRC).")
+            continue
+        if bus != BUS_USB:
+            print("  -> not USB, skipping")
+            continue
+        fd, label = open_dev(path)
+        if fd is not None:
+            print(f"  open {label}: OK")
+            return fd, path, label
+    if not found:
+        print("No DualSense hidraw node found. Is it plugged in over USB? (`lsusb | grep 054c`)")
     return None
 
 
-# --- The report under test --------------------------------------------------
+# --- the report under test --------------------------------------------------
 
 EFFECTS = {
     "0": ("off", bytes([0x00] * 11)),
-    "1": ("rigid full", bytes([0x01, 0x00, 0xFF] + [0] * 8)),        # mode 0x01: start=0, force=255
+    "1": ("rigid full", bytes([0x01, 0x00, 0xFF] + [0] * 8)),          # mode 0x01: start=0, force=255
     "2": ("rigid from halfway", bytes([0x01, 0x80, 0xFF] + [0] * 8)),  # start=128
 }
 
@@ -155,25 +108,44 @@ def trigger_only_report(effect):
     return bytes(r)
 
 
-def send(h, report):
-    written = wt.DWORD()
-    ok = kernel32.WriteFile(h, report, len(report), ctypes.byref(written), None)
-    err = 0 if ok else ctypes.get_last_error()
-    return bool(ok), written.value, err
+def send(fd, report):
+    try:
+        n = os.write(fd, report)
+        return True, n, ""
+    except OSError as e:
+        return False, 0, f"{errno.errorcode.get(e.errno, e.errno)} ({e.strerror})"
 
 
-def main():
-    found = find_dualsense()
+def drain(fd):
+    """Read and discard input reports so the kernel buffer doesn't fill."""
+    try:
+        while os.read(fd, 128):
+            pass
+    except (BlockingIOError, OSError):
+        pass
+
+
+def main(argv):
+    found = find_dualsense(argv[0] if argv else None)
     if not found:
-        return
-    h, path, access = found
+        return 1
+    fd, path, access = found
     print(f"\nUsing {path} ({access})")
     print(__doc__.split("Keys:")[1].strip(), "\n")
+
+    stdin = sys.stdin.fileno()
+    if not os.isatty(stdin):
+        print("stdin is not a terminal: run this in an interactive terminal.")
+        os.close(fd)
+        return 1
+    old_tty = termios.tcgetattr(stdin)
     current, hold, sends, fails, last_send, last_print = "0", False, 0, 0, 0.0, 0.0
     status = "nothing sent yet"
     try:
+        tty.setcbreak(stdin)
         while True:
-            key = msvcrt.getwch() if msvcrt.kbhit() else None
+            ready, _, _ = select.select([stdin], [], [], 0.005)
+            key = sys.stdin.read(1) if ready else None
             if key == "q":
                 break
             if key == "h":
@@ -182,21 +154,25 @@ def main():
                 current = key
             now = time.monotonic()
             if key in EFFECTS or (hold and now - last_send >= 0.1):
-                ok, n, err = send(h, trigger_only_report(EFFECTS[current][1]))
+                ok, n, err = send(fd, trigger_only_report(EFFECTS[current][1]))
                 sends, fails, last_send = sends + 1, fails + (not ok), now
-                status = f"OK ({n} bytes)" if ok else f"FAIL err={err} {WIN_ERRORS.get(err, '')}"
+                status = f"OK ({n} bytes)" if ok else f"FAIL {err}"
+            if access == "read+write":
+                drain(fd)
             # Surface state on every key press, and once a second while holding.
             if key or (hold and now - last_print >= 1.0):
                 last_print = now
                 report = trigger_only_report(EFFECTS[current][1])
                 print(f"effect={EFFECTS[current][0]:<18} hold={'on ' if hold else 'off'} sends={sends} "
-                      f"fails={fails} last={status}  hdr={report[:3].hex(' ')} R2/L2={report[11:14].hex(' ')}")
-            time.sleep(0.005)
+                      f"fails={fails} last={status}  hdr={report[:3].hex(' ')} R2/L2={report[11:14].hex(' ')}",
+                      flush=True)
     finally:
-        send(h, trigger_only_report(EFFECTS["0"][1]))
-        kernel32.CloseHandle(h)
+        termios.tcsetattr(stdin, termios.TCSADRAIN, old_tty)
+        send(fd, trigger_only_report(EFFECTS["0"][1]))
+        os.close(fd)
         print(f"Released triggers. total sends={sends} fails={fails}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

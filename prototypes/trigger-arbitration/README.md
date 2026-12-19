@@ -94,6 +94,12 @@ Steam may switch to its desktop controller configuration while the terminal has 
 
 Save `on-shooting.pcapng` and `on-driving.pcapng` (the same activities as step 2) and run the analyser on them. Trigger writes of ~0 mean GTA can't see the DualSense and has stopped writing triggers. Check the "distinct trigger effects" list too: Steam itself may write some, which would overwrite ours just like GTA.
 
+## Verdict on re-assert (step 2)
+
+Ruled out by the locked threshold: while shooting and driving GTA streams trigger writes at 50–60/s on average (~100/s in bursts, median gap 11 ms), far above the 10/s line. GTA re-sends the same effect at ~100 Hz while active and every 500 ms when idle, so a timer would fight it on every frame. Next option in ADR 0005: Steam Input on (steps 3 and 4).
+
+GTA's effects use the newer Sony modes: 0x21 (zone resistance), 0x25 (weapon) and 0x26 (vibration). Most writes look very light (e.g. `0x21 [00 02 ...]`: one zone, lowest strength), which probably explains why the triggers feel adaptive but weak.
+
 ## Results (fill in)
 
 | measurement | value |
@@ -103,11 +109,11 @@ Save `on-shooting.pcapng` and `on-driving.pcapng` (the same activities as step 2
 | PipeWire default profile | HiFi, mono sink only; pro-audio needed |
 | ch 3–4 felt via PipeWire (pro-audio)? | yes: ch 3 = left grip, ch 4 = right grip, speaker silent (needs AUX0–3 mapping, no remix), 2026-12-19 |
 | ch 3–4 felt via raw ALSA? | yes, same pattern (hw:CARD=Controller), 2026-12-19 |
-| off-baseline trigger writes/s | |
-| off-idle trigger writes/s | |
-| off-shooting trigger writes/s, median gap | |
-| off-driving trigger writes/s, median gap | |
-| GTA reached DualSense via hidraw by default? | |
+| off-baseline trigger writes/s | 0: no output reports at all from Steam or the kernel (21 s) |
+| off-idle trigger writes/s | 1.95/s, median gap 502 ms: a 2 Hz keep-alive of the same effect (16 s) |
+| off-shooting trigger writes/s, median gap | 60.8/s, median gap 11 ms, bursts of ~100/s; only 2.1 changes/s (37 s) |
+| off-driving trigger writes/s, median gap | 51.1/s, median gap 11 ms, ~85–100/s throughout the drive; 0.5 changes/s (44 s) |
+| GTA reached DualSense via hidraw by default? | yes: triggers adaptive in GTA without launch options (but weak) |
 | Steam on: probe open result | |
 | Steam on: single write changes resistance? stays? | |
 | Steam on: hold mode changes resistance? | |

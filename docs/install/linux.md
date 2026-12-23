@@ -40,6 +40,10 @@ dotnet test                              # the test suite; no controller needed
 dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49650
 ```
 
+## Changing how a game feels
+
+Press **Customize** in the App, then edit `~/.config/sense-4-pc/profiles/gta-v-enhanced.json`. See [profiles.md](../profiles.md).
+
 ## Haptics
 
 The controller's grips are driven as sound, on channels 3 and 4 of its USB audio device. There are two modes,

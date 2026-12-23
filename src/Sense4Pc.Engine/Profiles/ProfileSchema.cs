@@ -1,0 +1,187 @@
+using System.Text.Json.Nodes;
+using Json.Schema;
+using Sense4Pc.Contracts;
+
+namespace Sense4Pc.Engine;
+
+/// <summary>
+/// The JSON Schema for Profiles. It is generated from the Game Event types, so a new one can be used in
+/// Profiles without touching this file. Editors use it too, for completion and checking.
+/// </summary>
+/// <remarks>
+/// Alternatives are chosen with if/then on <c>type</c> and <c>on</c> rather than <c>oneOf</c>, so that a
+/// mistake gives one error about the right alternative instead of one for each.
+/// </remarks>
+public static class ProfileSchema
+{
+    /// <summary>The schema, as indented JSON text.</summary>
+    public static string Json { get; } = Create().ToJsonString(new() { WriteIndented = true });
+
+    private static readonly Lock Evaluating = new();
+    private static readonly Lazy<JsonSchema> Compiled = new(() => JsonSchema.FromText(Json));
+
+    internal static IReadOnlyList<string> Check(JsonNode profile)
+    {
+        EvaluationResults results;
+        // JsonSchema.Net isn't thread-safe: two evaluations at once can let an invalid Profile through.
+        lock (Evaluating)
+            results = Compiled.Value.Evaluate(profile, new EvaluationOptions { OutputFormat = OutputFormat.List });
+        if (results.IsValid)
+            return [];
+        return results.Details
+            .Where(detail => !detail.IsValid && detail.Errors is not null && !detail.EvaluationPath.ToString().Contains("/if"))
+            .SelectMany(detail => detail.Errors!.Select(error => Describe(detail, error.Key, error.Value)))
+            .Distinct()
+            .ToList();
+    }
+
+    private static string Describe(EvaluationResults detail, string keyword, string message)
+    {
+        var where = ProfilePath.FromPointer(detail.InstanceLocation.ToString());
+        // An unknown property fails against the "false" schema of additionalProperties, which has no keyword.
+        return keyword switch
+        {
+            "" => $"{where}: not a known setting here",
+            "enum" => $"{where}: must be one of {string.Join(", ", AllowedAt(detail))}",
+            // The message is: Required properties ["a","b"] are not present
+            "required" => $"{where}: missing {string.Join(", ", message.Split('"').Where((_, i) => i % 2 == 1))}",
+            _ => $"{where}: {message}",
+        };
+    }
+
+    /// <summary>The values an <c>enum</c> that failed would have accepted.</summary>
+    private static IEnumerable<string> AllowedAt(EvaluationResults detail)
+    {
+        JsonNode? schema = JsonNode.Parse(Json);
+        foreach (var part in detail.EvaluationPath.ToString().TrimStart('#').Split('/', StringSplitOptions.RemoveEmptyEntries))
+            schema = schema is JsonArray array ? array[int.Parse(part)] : schema?[part];
+        return schema?["enum"]?.AsArray().Select(value => value!.ToString()) ?? [];
+    }
+
+    private static JsonObject Create()
+    {
+        var events = GameEventCodec.EventTypes;
+        return new JsonObject
+        {
+            ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
+            ["title"] = "sense-4-pc Profile",
+            ["type"] = "object",
+            ["required"] = Array("profileVersion", "game", "effects", "rules"),
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["$schema"] = new JsonObject { ["type"] = "string" },
+                ["profileVersion"] = new JsonObject { ["const"] = Profile.Version },
+                ["game"] = new JsonObject { ["type"] = "string", ["description"] = "The game ID. Must match the file name." },
+                ["effects"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["description"] = "Effects by name, for the rules to use.",
+                    ["additionalProperties"] = Effect(),
+                },
+                ["rules"] = new JsonObject
+                {
+                    ["type"] = "array",
+                    ["description"] = "What each Game Event does. The first rule that matches wins.",
+                    ["items"] = OneOfKind("on", allRequired: false, kinds: events.ToDictionary(e => e.Key, e => Rule(e.Value))),
+                },
+            },
+        };
+    }
+
+    private static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: "volume", kinds: new Dictionary<string, JsonObject>
+    {
+        ["off"] = new(),
+        ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
+        ["weapon"] = new() { ["start"] = Whole(2, 7), ["end"] = Whole(3, 8), ["strength"] = Setting(1, 8, mappedMin: 0) },
+        ["pulse"] = new()
+        {
+            ["frequency"] = Number(10, 1000),
+            ["amplitude"] = Number(0, 1),
+            ["attackMs"] = Number(0, 5000),
+            ["releaseMs"] = Number(0, 5000),
+            ["durationMs"] = Number(1, 5000),
+        },
+        ["clip"] = new() { ["file"] = new JsonObject { ["type"] = "string" }, ["volume"] = Number(0, 1) },
+        ["continuous"] = new() { ["frequency"] = Setting(10, 1000), ["amplitude"] = Setting(0, 1) },
+    });
+
+    private static JsonObject Rule(Type gameEvent)
+    {
+        var choices = GameEventFields.Of(gameEvent).Where(GameEventFields.IsChoice).ToList();
+        var when = new JsonObject();
+        foreach (var field in choices)
+            when[GameEventFields.NameOf(field)] = new JsonObject { ["enum"] = Array([.. GameEventFields.ChoicesOf(field)]) };
+
+        var rule = new JsonObject
+        {
+            ["when"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["properties"] = when },
+            ["haptic"] = new JsonObject { ["type"] = "string" },
+        };
+        if (!GameEventFields.IsMoment(gameEvent))
+        {
+            rule["leftTrigger"] = new JsonObject { ["type"] = "string" };
+            rule["rightTrigger"] = new JsonObject { ["type"] = "string" };
+        }
+        return rule;
+    }
+
+    /// <summary>An object whose <paramref name="selector"/> property decides which other properties it has, and maybe needs.</summary>
+    private static JsonObject OneOfKind(string selector, Dictionary<string, JsonObject> kinds, bool allRequired, string? optional = null)
+    {
+        var alternatives = new JsonArray();
+        foreach (var (kind, properties) in kinds)
+        {
+            var required = allRequired ? properties.Select(p => p.Key).Where(name => name != optional).ToArray() : [];
+            properties[selector] = new JsonObject { ["const"] = kind };
+            alternatives.Add(new JsonObject
+            {
+                ["if"] = new JsonObject
+                {
+                    ["required"] = Array(selector),
+                    ["properties"] = new JsonObject { [selector] = new JsonObject { ["const"] = kind } },
+                },
+                ["then"] = new JsonObject
+                {
+                    ["required"] = Array(required),
+                    ["additionalProperties"] = false,
+                    ["properties"] = properties,
+                },
+            });
+        }
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["required"] = Array(selector),
+            ["properties"] = new JsonObject { [selector] = new JsonObject { ["enum"] = Array([.. kinds.Keys]) } },
+            ["allOf"] = alternatives,
+        };
+    }
+
+    /// <summary>A fixed number, or a mapping that follows a field of the Game Event.</summary>
+    private static JsonObject Setting(double min, double max, double? mappedMin = null) => new()
+    {
+        ["if"] = new JsonObject { ["type"] = "object" },
+        ["then"] = new JsonObject
+        {
+            ["description"] = "Follows a field of the Game Event: 'in' is that field's range, 'out' this setting's.",
+            ["required"] = Array("from", "in", "out"),
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["from"] = new JsonObject { ["type"] = "string" },
+                ["in"] = Pair(Number(-1e9, 1e9)),
+                ["out"] = Pair(Number(mappedMin ?? min, max)),
+            },
+        },
+        ["else"] = Number(min, max),
+    };
+
+    private static JsonObject Pair(JsonObject item) => new() { ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 2, ["items"] = item };
+
+    private static JsonObject Number(double min, double max) => new() { ["type"] = "number", ["minimum"] = min, ["maximum"] = max };
+
+    private static JsonObject Whole(int min, int max) => new() { ["type"] = "integer", ["minimum"] = min, ["maximum"] = max };
+
+    private static JsonArray Array(params string[] values) => new([.. values.Select(value => (JsonNode)value)]);
+}

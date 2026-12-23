@@ -162,6 +162,48 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>`, `■ replay finished`, `■ replay stopped`.
 
+## Profiles: `ProfileStore` (pull request for #5)
+
+One per game. The App creates it with `new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced")`, the only
+game so far. The constructor loads the Profile and never throws for problems with the user's files.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `DefaultFolder` | `static string` | `~/.config/sense-4-pc/profiles`. |
+| `UserProfilePath` | `string` | The User Profile's file, `<folder>/<game>.json`. May not exist. |
+| `Current` | `ProfileStatus` | See below. |
+| `Start()` | `void` | Starts looking for changes. The App calls it once, after everything has subscribed to `Changed`. |
+| `Changed` | `event Action<ProfileStatus>` | The User Profile was saved, fixed, broken or deleted, or a WAV clip changed. Within a second of the save. |
+| `Customize()` | returns `UserProfilePath` | Copies the Built-in Profile there, plus `profile.schema.json` for editors. Never overwrites an existing User Profile. Throws `IOException` or `UnauthorizedAccessException`. `Changed` follows. |
+
+`ProfileStatus` has `Profile` (the one in use; `Profile.Game` is its game ID), `IsBuiltIn` and `Errors`:
+
+| Case | `IsBuiltIn` | `Errors` |
+|---|---|---|
+| No User Profile | `true` | empty |
+| User Profile in use | `false` | empty |
+| User Profile broken when the App started | `true` | not empty |
+| User Profile broken by a later save | as before the save | not empty; the last working Profile stays in use |
+
+To go back to the Built-in Profile, delete `UserProfilePath`; `Changed` follows.
+
+`Profile.Parse(json, folder)` checks a Profile without using it. It returns all mistakes of one kind at once: first wrong
+settings, names and ranges; when those are fixed, broken links between rules, Effects and clips. `ProfileSchema.Json` is
+the JSON Schema, with the allowed range of every setting. The format is described in [profiles.md](profiles.md).
+
+### Errors
+
+Each is one line, `<place>: <what is wrong>`, in English:
+
+- `effects.pistol-trigger.strength: 12 should be at most 8`
+- `effects.pistol-trigger.strenght: not a known setting here`
+- `effects.pistol-trigger: missing strength`
+- `rules[2].when.weaponClass: must be one of none, melee, pistol, rifle, shotgun`
+- `rules[2].haptic: there is no Effect named 'pistol-shto'`
+- `effects.boom: can't use 'boom.wav': no such file`
+- `Profile: not valid JSON (line 12): <detail>`
+- `can't use the Profile folder <path>: <OS error>`
+
 ## Not provided
 
 Don't fake these in shipped UI. Tickets are named where one exists.
@@ -176,7 +218,9 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | List, rename or delete Recordings; the UI can only read the files in `Folder` | none |
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
-| Profiles: list, active one, Customize, validation errors | #5 |
-| Other Game Events: on foot / in vehicle, damage, vehicle telemetry | #7, #8, #10 |
+| Creating, changing or saving a Profile through code; the UI can only edit the file | #11 |
+| The names, Effects and rules inside a `Profile`, other than from its JSON | #11 |
+| Playing one Effect to try it | #11 |
+| Other Game Events: on foot / in vehicle, damage, speed, throttle, brake | #7, #8, #10 |
 | Steam Input setup warnings | #9 |
 | Editing trigger Effects | #11 |

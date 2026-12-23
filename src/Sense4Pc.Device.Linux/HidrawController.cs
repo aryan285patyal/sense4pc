@@ -4,7 +4,7 @@ namespace Sense4Pc.Device.Linux;
 
 /// <summary>
 /// The Linux <see cref="IController"/>: finds a USB DualSense among <c>/dev/hidraw*</c> and writes
-/// HID output reports to it. This is the only code that touches the controller on Linux (ADR 0006).
+/// HID output reports to it. Haptics go through <see cref="LinuxHapticOutput"/> instead.
 /// It only writes and never grabs the device, so the game and Steam Input keep reading it (ADR 0001).
 /// </summary>
 /// <remarks>
@@ -13,9 +13,9 @@ namespace Sense4Pc.Device.Linux;
 /// </remarks>
 public sealed class HidrawController : IController, IDisposable
 {
-    private const string SonyVendor = "0000054C";
     private const string UsbBus = "0003";
-    private static readonly string[] DualSenseProducts = ["00000CE6", "00000DF2"]; // DualSense, DualSense Edge
+    private const string SysClassHidraw = "/sys/class/hidraw";
+    private const string DevDirectory = "/dev";
 
     private readonly string _sysClassHidraw;
     private readonly string _devDirectory;
@@ -27,7 +27,7 @@ public sealed class HidrawController : IController, IDisposable
     private bool _disposed;
     private int _polling;
 
-    public HidrawController(TimeSpan? pollInterval = null, string sysClassHidraw = "/sys/class/hidraw", string devDirectory = "/dev")
+    public HidrawController(TimeSpan? pollInterval = null, string sysClassHidraw = SysClassHidraw, string devDirectory = DevDirectory)
     {
         _sysClassHidraw = sysClassHidraw;
         _devDirectory = devDirectory;
@@ -84,7 +84,7 @@ public sealed class HidrawController : IController, IDisposable
                     return;
             }
 
-            var found = FindDualSense();
+            var found = FindDualSense(_sysClassHidraw, _devDirectory);
             string? current;
             lock (_lock) current = _devicePath;
 
@@ -106,11 +106,11 @@ public sealed class HidrawController : IController, IDisposable
     }
 
     /// <summary>Returns the <c>/dev/hidrawN</c> path of the first USB DualSense, if any.</summary>
-    private string? FindDualSense()
+    public static string? FindDualSense(string sysClassHidraw = SysClassHidraw, string devDirectory = DevDirectory)
     {
-        if (!Directory.Exists(_sysClassHidraw))
+        if (!Directory.Exists(sysClassHidraw))
             return null;
-        foreach (var entry in Directory.EnumerateDirectories(_sysClassHidraw, "hidraw*").Order())
+        foreach (var entry in Directory.EnumerateDirectories(sysClassHidraw, "hidraw*").Order())
         {
             var uevent = Path.Combine(entry, "device", "uevent");
             if (!File.Exists(uevent))
@@ -122,10 +122,9 @@ public sealed class HidrawController : IController, IDisposable
             var parts = hidId["HID_ID=".Length..].Split(':');
             if (parts.Length == 3
                 && parts[0].Equals(UsbBus, StringComparison.OrdinalIgnoreCase)
-                && parts[1].Equals(SonyVendor, StringComparison.OrdinalIgnoreCase)
-                && DualSenseProducts.Contains(parts[2], StringComparer.OrdinalIgnoreCase))
+                && DualSenseUsb.IsDualSense(vendor: parts[1], product: parts[2]))
             {
-                return Path.Combine(_devDirectory, Path.GetFileName(entry));
+                return Path.Combine(devDirectory, Path.GetFileName(entry));
             }
         }
         return null;

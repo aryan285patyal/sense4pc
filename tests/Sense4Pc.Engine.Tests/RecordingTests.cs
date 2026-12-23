@@ -11,7 +11,7 @@ public class RecordingTests
     public async Task Replaying_a_Recording_through_the_Engine_produces_its_Effects()
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
         var recording = Recording.Load(Fixture("weapon-swap.jsonl"));
 
         await recording.ReplayAsync(engine.Handle, new SkippingClock(), TestContext.Current.CancellationToken);

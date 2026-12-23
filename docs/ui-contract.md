@@ -96,8 +96,10 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 
 | Type | Kind | Fields |
 |---|---|---|
-| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun` |
+| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun`, `Heavy` |
 | `WeaponFired` | Moment | `WeaponClass`, as above. One per shot. |
+| `PlayerOnFoot` | State | None. Replaces `PlayerInVehicle`. |
+| `PlayerInVehicle` | State | None. Replaces `PlayerOnFoot`. Driver or passenger. |
 
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
@@ -176,6 +178,6 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
 | Profiles: list, active one, Customize, validation errors | #5 |
-| Other Game Events: on foot / in vehicle, damage, vehicle telemetry | #7, #8, #10 |
+| Other Game Events: damage, vehicle telemetry | #8, #10 |
 | Steam Input setup warnings | #9 |
 | Editing trigger Effects | #11 |

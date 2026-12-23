@@ -24,6 +24,15 @@ public class GameEventCodecTests
         Assert.IsAssignableFrom<Moment>(result.GameEvent);
     }
 
+    [Fact]
+    public void Decodes_on_foot_and_in_vehicle_States()
+    {
+        Assert.Equal(new PlayerOnFoot(), Decode("""{"schemaVersion":1,"type":"playerOnFoot"}""").GameEvent);
+        Assert.Equal(new PlayerInVehicle(), Decode("""{"schemaVersion":1,"type":"playerInVehicle"}""").GameEvent);
+        Assert.IsAssignableFrom<State>(new PlayerOnFoot());
+        Assert.IsAssignableFrom<State>(new PlayerInVehicle());
+    }
+
     [Theory]
     [InlineData("""{"schemaVersion":1,"type":"weaponFired"}""", "weaponFired")]
     [InlineData("""{"schemaVersion":2,"type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]
@@ -46,12 +55,21 @@ public class GameEventCodecTests
         Assert.Contains(reasonMentions, result.Error);
     }
 
-    [Fact]
-    public void Encodes_the_documented_wire_form()
+    public static TheoryData<GameEvent, string> WireForms => new()
     {
-        var json = Encoding.UTF8.GetString(GameEventCodec.Encode(new EquippedWeapon(WeaponClass.Rifle)));
+        { new EquippedWeapon(WeaponClass.Rifle), """{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"rifle"}""" },
+        { new EquippedWeapon(WeaponClass.Heavy), """{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"heavy"}""" },
+        { new WeaponFired(WeaponClass.Shotgun), """{"schemaVersion":1,"type":"weaponFired","weaponClass":"shotgun"}""" },
+        { new PlayerOnFoot(), """{"schemaVersion":1,"type":"playerOnFoot"}""" },
+        { new PlayerInVehicle(), """{"schemaVersion":1,"type":"playerInVehicle"}""" },
+    };
 
-        Assert.Equal("""{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"rifle"}""", json);
+    [Theory]
+    [MemberData(nameof(WireForms))]
+    public void Encodes_the_documented_wire_form(GameEvent gameEvent, string json)
+    {
+        Assert.Equal(json, Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent)));
+        Assert.Equal(gameEvent, Decode(json).GameEvent);
     }
 
     [Fact]

@@ -20,6 +20,18 @@ Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs/ag
 
 What the backend gives the UI, with fields and error cases: `docs/ui-contract.md`. Read it before UI work; update it in the same commit as any backend change that alters it.
 
+## Working in parallel
+
+Several agents work on this repo at the same time, one ticket each.
+
+- **Start in your own worktree**, from fresh `origin/main`: `git fetch && git worktree add .claude/worktrees/issue-<N>-<slug> -b issue-<N>-<slug> origin/main`. Leave the main checkout and other agents' worktrees and branches as you found them.
+- **Before coding, look for overlap**: `gh pr list` and `git worktree list`. If another branch is changing the same interface or file, tell the user before going on.
+- **The contract is what others build against**: `docs/ui-contract.md`, plus the public types in `Sense4Pc.Contracts` and the interfaces in `Sense4Pc.Device`. Build to it as written. When your ticket needs it changed, prefer adding to it, make the change its own small PR that merges first, and tell the user, because other branches depend on it.
+- **Keep shared files to wiring.** `App.cs`, `MainWindow.cs`, `EffectEngine.cs`, `GameEventCodec.cs` and this file are where branches collide. Put new behaviour in new files and add only the lines that connect it.
+- **Stay in your ticket.** Note unrelated fixes or renames for the user as separate work.
+- **Before asking for a merge**, merge the latest `origin/main` into your branch, then run `dotnet build` and `dotnet test` on the result.
+- **The controller and UDP port 49650 are shared too**: one App at a time. Check with `ss -lunp | grep 49650`, and stop only an App you started.
+
 ## Layout and build
 
 .NET 10 (`global.json` opts into the Microsoft.Testing.Platform runner). `dotnet test` runs everything; no controller needed.

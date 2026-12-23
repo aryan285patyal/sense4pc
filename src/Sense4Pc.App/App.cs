@@ -44,9 +44,11 @@ internal sealed class App : Application
         try
         {
             _receiver = GameEventReceiver.Start();
+            var repeats = new RepeatFilter(TimeProvider.System);
             _receiver.Received += gameEvent =>
             {
-                _window.Log($"← {Describe(gameEvent)}");
+                if (repeats.IsNews(gameEvent))
+                    _window.Log($"← {Describe(gameEvent)}");
                 _session.Receive(gameEvent);
             };
             _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");

@@ -91,7 +91,8 @@ internal sealed class RecordingSession(EffectEngine engine, Action<string> log) 
         {
             var recording = await Task.Run(() => Recording.Load(path));
             log($"▶ replaying {recording.Events.Count} Game Events from {Path.GetFileName(path)}");
-            await Task.Run(() => recording.ReplayAsync(Replay, TimeProvider.System, replay.Token));
+            var repeats = new RepeatFilter(TimeProvider.System);
+            await Task.Run(() => recording.ReplayAsync(e => Replay(e, repeats), TimeProvider.System, replay.Token));
             log("■ replay finished");
         }
         catch (OperationCanceledException)
@@ -117,9 +118,10 @@ internal sealed class RecordingSession(EffectEngine engine, Action<string> log) 
         StopRecording();
     }
 
-    private void Replay(GameEvent gameEvent)
+    private void Replay(GameEvent gameEvent, RepeatFilter repeats)
     {
-        log($"▶ {App.Describe(gameEvent)}");
+        if (repeats.IsNews(gameEvent))
+            log($"▶ {App.Describe(gameEvent)}");
         engine.Handle(gameEvent);
     }
 }

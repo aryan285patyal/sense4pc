@@ -40,6 +40,8 @@ dotnet test                              # the test suite; no controller needed
 dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49650
 ```
 
+For GTA V, also install its Game Adapter: [gta-v-linux.md](gta-v-linux.md).
+
 ## Haptics
 
 The controller's grips are driven as sound, on channels 3 and 4 of its USB audio device. There are two modes,

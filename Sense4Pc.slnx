@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Sense4Pc.Adapter.Gta/Sense4Pc.Adapter.Gta.csproj" />
     <Project Path="src/Sense4Pc.App/Sense4Pc.App.csproj" />
     <Project Path="src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
     <Project Path="src/Sense4Pc.Device.Linux/Sense4Pc.Device.Linux.csproj" />
@@ -7,6 +8,7 @@
     <Project Path="src/Sense4Pc.Engine/Sense4Pc.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Sense4Pc.Adapter.Gta.Tests/Sense4Pc.Adapter.Gta.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Contracts.Tests/Sense4Pc.Contracts.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Device.Tests/Sense4Pc.Device.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Engine.Tests/Sense4Pc.Engine.Tests.csproj" />

@@ -60,7 +60,7 @@ public class RecordingTests
     }
 
     [Fact]
-    public void A_Game_Event_arriving_after_capture_stopped_is_left_out()
+    public void A_Game_Event_arriving_after_recording_stopped_is_left_out()
     {
         using var directory = new TemporaryDirectory();
         var path = Path.Combine(directory.Path, "session.jsonl");
@@ -109,6 +109,20 @@ public class RecordingTests
 
         Assert.StartsWith("Line 3", error);
         Assert.Contains(reasonMentions, error);
+    }
+
+    [Fact]
+    public void A_last_line_cut_off_mid_write_does_not_cost_the_rest_of_the_Recording()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "crashed.jsonl");
+        File.WriteAllText(path, """
+            {"schemaVersion":1}
+            {"atMs":0,"event":{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}}
+            {"atMs":5,"eve
+            """);
+
+        Assert.Equal([new RecordedGameEvent(TimeSpan.Zero, new EquippedWeapon(WeaponClass.Pistol))], Recording.Load(path).Events);
     }
 
     private static string LoadError(params string[] lines)

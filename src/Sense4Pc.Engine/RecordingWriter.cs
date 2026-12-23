@@ -5,7 +5,7 @@ namespace Sense4Pc.Engine;
 
 /// <summary>
 /// Captures Game Events to a <see cref="Recording"/> file as they arrive. Safe to write to from the
-/// receive thread while another thread disposes it to stop the capture.
+/// receive thread while another thread disposes it to stop recording.
 /// </summary>
 public sealed class RecordingWriter : IDisposable
 {

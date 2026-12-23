@@ -27,14 +27,19 @@ public sealed class Recording
     /// </exception>
     public static Recording Load(string path)
     {
-        using var lines = File.ReadLines(path).GetEnumerator();
-        CheckHeader(lines.MoveNext() ? lines.Current : "");
+        var lines = File.ReadAllText(path).Split('\n');
+        CheckHeader(lines[0]);
 
         var events = new List<RecordedGameEvent>();
         var previous = TimeSpan.Zero;
-        for (var lineNumber = 2; lines.MoveNext(); lineNumber++)
+        for (var i = 1; i < lines.Length; i++)
         {
-            var recorded = ParseLine(lines.Current, lineNumber);
+            // Every finished line ends in a newline, so whatever follows the last one is empty or was
+            // cut off mid-write (a crash, a full disk). Everything before it is still good.
+            if (i == lines.Length - 1 && !IsJsonObject(lines[i]))
+                break;
+            var lineNumber = i + 1;
+            var recorded = ParseLine(lines[i], lineNumber);
             if (recorded.At < previous)
                 throw Damaged(lineNumber, "atMs is earlier than the line before");
             events.Add(recorded);
@@ -72,6 +77,12 @@ public sealed class Recording
             throw Damaged(lineNumber, decoded.Error!);
 
         return new RecordedGameEvent(TimeSpan.FromMilliseconds(milliseconds), decoded.GameEvent!);
+    }
+
+    private static bool IsJsonObject(string line)
+    {
+        using var document = TryParseObject(line);
+        return document is not null;
     }
 
     private static JsonDocument? TryParseObject(string line)

@@ -34,7 +34,7 @@ internal sealed class App : Application
         var engine = new EffectEngine(_controller);
         _window = new MainWindow();
         _session = new RecordingSession(engine, _window.Log);
-        _window.Control(_session);
+        _window.ConnectRecordingButtons(_session);
         _controller.StatusChanged += _window.ShowStatus;
         _window.ShowStatus(_controller.Status);
 

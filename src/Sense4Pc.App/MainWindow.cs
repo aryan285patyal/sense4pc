@@ -47,7 +47,7 @@ internal sealed class MainWindow : Window
     public void ShowStatus(string status) => Dispatcher.UIThread.Post(() => _status.Text = status);
 
     /// <summary>Connects the Recording buttons to <paramref name="session"/>.</summary>
-    public void Control(RecordingSession session)
+    public void ConnectRecordingButtons(RecordingSession session)
     {
         _record.Click += (_, _) =>
         {

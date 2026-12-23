@@ -15,7 +15,17 @@ public class GameEventCodecTests
         Assert.Equal(new EquippedWeapon(WeaponClass.Pistol), result.GameEvent);
     }
 
+    [Fact]
+    public void Decodes_a_weapon_fired_Moment()
+    {
+        var result = Decode("""{"schemaVersion":1,"type":"weaponFired","weaponClass":"rifle"}""");
+
+        Assert.Equal(new WeaponFired(WeaponClass.Rifle), result.GameEvent);
+        Assert.IsAssignableFrom<Moment>(result.GameEvent);
+    }
+
     [Theory]
+    [InlineData("""{"schemaVersion":1,"type":"weaponFired"}""", "weaponFired")]
     [InlineData("""{"schemaVersion":2,"type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]
     [InlineData("""{"type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]
     [InlineData("""{"schemaVersion":"1","type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]

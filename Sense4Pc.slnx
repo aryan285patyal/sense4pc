@@ -12,6 +12,7 @@
     <Project Path="tests/Sense4Pc.Engine.Tests/Sense4Pc.Engine.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/Sense4Pc.MeasureLatency/Sense4Pc.MeasureLatency.csproj" />
     <Project Path="tools/Sense4Pc.SendEvent/Sense4Pc.SendEvent.csproj" />
   </Folder>
 </Solution>

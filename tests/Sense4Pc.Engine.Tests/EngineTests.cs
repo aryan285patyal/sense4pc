@@ -9,7 +9,7 @@ public class EngineTests
     public void Equipping_a_pistol_gives_the_right_trigger_a_gun_click()
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
 
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
 
@@ -22,7 +22,7 @@ public class EngineTests
     public void Holding_nothing_that_fires_releases_the_right_trigger(WeaponClass weaponClass)
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
 
         engine.Handle(new EquippedWeapon(weaponClass));
@@ -36,7 +36,7 @@ public class EngineTests
     public void Long_guns_give_the_right_trigger_resistance(WeaponClass weaponClass)
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
 
         engine.Handle(new EquippedWeapon(weaponClass));
 
@@ -49,7 +49,7 @@ public class EngineTests
     public void A_repeated_State_is_written_to_the_controller_once()
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
 
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
@@ -62,7 +62,7 @@ public class EngineTests
     public void Reconnecting_the_controller_restores_the_current_trigger_Effect()
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
 
         controller.Plug(false);
@@ -76,7 +76,7 @@ public class EngineTests
     public void A_State_received_while_disconnected_is_applied_on_connect()
     {
         var controller = new FakeController(connected: false);
-        var engine = new EffectEngine(controller);
+        var engine = new EffectEngine(controller, new FakeHapticOutput());
 
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
         controller.Plug(true);

@@ -39,6 +39,7 @@ public static class GameEventCodec
     private static readonly Dictionary<string, Type> TypesByName = new()
     {
         ["equippedWeapon"] = typeof(EquippedWeapon),
+        ["weaponFired"] = typeof(WeaponFired),
     };
 
     private static readonly Dictionary<Type, string> NamesByType =

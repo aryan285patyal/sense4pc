@@ -15,6 +15,7 @@ namespace Sense4Pc.App;
 internal sealed class App : Application
 {
     private IController? _controller;
+    private IHapticOutput? _haptics;
     private GameEventReceiver? _receiver;
     private MainWindow? _window;
 
@@ -30,8 +31,10 @@ internal sealed class App : Application
             return;
 
         _controller = Composition.CreateController();
-        var engine = new EffectEngine(_controller);
+        _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
+        SetUpHaptics(_haptics, _window);
+        var engine = new EffectEngine(_controller, _haptics);
         _controller.StatusChanged += _window.ShowStatus;
         _window.ShowStatus(_controller.Status);
 
@@ -58,6 +61,37 @@ internal sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    private static void SetUpHaptics(IHapticOutput haptics, MainWindow window)
+    {
+        var settings = new Settings();
+        try
+        {
+            settings = Settings.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            window.Log($"✗ can't read settings, using defaults: {ex.Message}");
+        }
+
+        haptics.StatusChanged += window.ShowHapticsStatus;
+        window.ShowHapticsStatus(haptics.Status);
+        haptics.Exclusive = settings.ExclusiveHaptics;
+        window.ExclusiveHaptics = settings.ExclusiveHaptics;
+        window.ExclusiveHapticsChanged += exclusive =>
+        {
+            haptics.Exclusive = exclusive;
+            settings = settings with { ExclusiveHaptics = exclusive };
+            try
+            {
+                settings.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                window.Log($"✗ can't save settings: {ex.Message}");
+            }
+        };
+    }
+
     private void SetUpTray(IClassicDesktopStyleApplicationLifetime desktop)
     {
         using var iconStream = typeof(App).Assembly.GetManifestResourceStream("tray.png")!;
@@ -79,6 +113,7 @@ internal sealed class App : Application
     private void Shutdown()
     {
         _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        (_haptics as IDisposable)?.Dispose();
         (_controller as IDisposable)?.Dispose();
     }
 

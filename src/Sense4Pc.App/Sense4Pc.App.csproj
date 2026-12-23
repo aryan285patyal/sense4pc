@@ -19,4 +19,7 @@
     <ProjectReference Include="../Sense4Pc.Device.Linux/Sense4Pc.Device.Linux.csproj" />
     <ProjectReference Include="../Sense4Pc.Engine/Sense4Pc.Engine.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Prototype/**" />
+  </ItemGroup>
 </Project>

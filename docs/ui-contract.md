@@ -98,6 +98,7 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 |---|---|---|
 | `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun` |
 | `WeaponFired` | Moment | `WeaponClass`, as above. One per shot. |
+| `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. (Pull request for #5.) |
 
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an

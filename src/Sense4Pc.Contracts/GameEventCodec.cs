@@ -36,10 +36,14 @@ public static class GameEventCodec
         RespectRequiredConstructorParameters = true,
     };
 
+    /// <summary>Every Game Event type, by its <c>type</c> name on the wire.</summary>
+    public static IReadOnlyDictionary<string, Type> EventTypes => TypesByName;
+
     private static readonly Dictionary<string, Type> TypesByName = new()
     {
         ["equippedWeapon"] = typeof(EquippedWeapon),
         ["weaponFired"] = typeof(WeaponFired),
+        ["vehicleTelemetry"] = typeof(VehicleTelemetry),
     };
 
     private static readonly Dictionary<Type, string> NamesByType =

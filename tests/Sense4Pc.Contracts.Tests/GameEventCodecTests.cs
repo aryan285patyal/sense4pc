@@ -24,6 +24,15 @@ public class GameEventCodecTests
         Assert.IsAssignableFrom<Moment>(result.GameEvent);
     }
 
+    [Fact]
+    public void Decodes_a_vehicle_telemetry_State()
+    {
+        var result = Decode("""{"schemaVersion":1,"type":"vehicleTelemetry","rpm":0.75}""");
+
+        Assert.Equal(new VehicleTelemetry(0.75), result.GameEvent);
+        Assert.IsAssignableFrom<State>(result.GameEvent);
+    }
+
     [Theory]
     [InlineData("""{"schemaVersion":1,"type":"weaponFired"}""", "weaponFired")]
     [InlineData("""{"schemaVersion":2,"type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]

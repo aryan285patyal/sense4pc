@@ -100,7 +100,15 @@ Ruled out by the locked threshold: while shooting and driving GTA streams trigge
 
 GTA's effects use the newer Sony modes: 0x21 (zone resistance), 0x25 (weapon) and 0x26 (vibration). Most writes look very light (e.g. `0x21 [00 02 ...]`: one zone, lowest strength), which probably explains why the triggers feel adaptive but weak.
 
-## Results (fill in)
+## Verdict on Steam Input (steps 3 and 4)
+
+Chosen. With Steam Input on, GTA sees only Steam's virtual Xbox pad and sends no trigger writes. Ours reach the controller, and one write is enough: it holds until we change it. GTA shows Xbox button prompts.
+
+The cost beyond glyphs and lightbar: GTA's classic rumble mutes the audio haptics while it plays. Not tried yet: turning vibration off in GTA or in Steam Input.
+
+Also noted: `GTA5_Enhanced_BE.exe` (BattlEye) was running during this session. The probe only writes to the controller, but a Game Adapter must not run like that (ADR 0003).
+
+## Results
 
 | measurement | value |
 |---|---|
@@ -114,9 +122,11 @@ GTA's effects use the newer Sony modes: 0x21 (zone resistance), 0x25 (weapon) an
 | off-shooting trigger writes/s, median gap | 60.8/s, median gap 11 ms, bursts of ~100/s; only 2.1 changes/s (37 s) |
 | off-driving trigger writes/s, median gap | 51.1/s, median gap 11 ms, ~85–100/s throughout the drive; 0.5 changes/s (44 s) |
 | GTA reached DualSense via hidraw by default? | yes: triggers adaptive in GTA without launch options (but weak) |
-| Steam on: probe open result | |
-| Steam on: single write changes resistance? stays? | |
-| Steam on: hold mode changes resistance? | |
-| on-shooting / on-driving trigger writes/s | |
+| Steam on: probe open result | opens fine while Steam holds hidraw; GTA itself has no hidraw node open, 2026-12-23 |
+| Steam on: single write changes resistance? stays? | yes, and it stayed stiff through ~20 s of shooting |
+| Steam on: hold mode changes resistance? | yes, steady at 10 writes/s, no twitching |
+| on-shooting / on-driving trigger writes/s | 0 / 0 (72 s and 170 s; no trigger writes at all, from GTA or Steam) |
+| Steam on: classic rumble in GTA? | works; Steam sends it as report 0x02 with valid flag 0x02, under 1 report/s |
+| Steam on: audio haptics (ch 3–4) while GTA rumbles? | muted during GTA's rumble, back by themselves afterwards |
 
 Then ADR 0005 goes from `proposed` to `accepted`, with the option the decision rule selects and these numbers.

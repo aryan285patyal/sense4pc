@@ -1,0 +1,149 @@
+# UI contract: what the backend gives the UI
+
+The UI and the backend run in one process: the UI is Avalonia, inside `src/Sense4Pc.App` (ADR 0006).
+There is no HTTP API. The "endpoints" are the C# members below. The only network endpoint, UDP
+`127.0.0.1:49650`, is for Game Adapters (ADR 0004); the UI never uses it.
+
+Build the UI against this file. If the UI needs something that isn't here, add it to
+[Not provided](#not-provided) instead of inventing a member. A backend change that alters anything
+here updates this file in the same commit.
+
+Each section says where the code is: **on main**, or **PR #13** (written, not merged yet; may still change
+in review).
+
+## Rules for every member
+
+- Events are raised on background threads. Post to `Dispatcher.UIThread` before touching a control.
+- Events carry only the new value and are not replayed to late subscribers. Subscribe first, then read
+  the current value.
+- Error texts are English sentences meant for the user. There are no error codes. Show the text; don't
+  parse it.
+
+## Controller: `IController` (on main)
+
+Created by `Composition.CreateController()`, which throws `PlatformNotSupportedException` on anything but Linux.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `IsConnected` | `bool` | A DualSense is open for writing. |
+| `ConnectionChanged` | `event Action<bool>` | `IsConnected` changed. |
+| `Status` | `string` | Sentence describing the connection. Always set. |
+| `StatusChanged` | `event Action<string>` | `Status` changed. |
+
+The controller is looked for every second, so every case below recovers without user action in the App
+once its cause is fixed.
+
+| Case | `IsConnected` | `Status` |
+|---|---|---|
+| Starting up | `false` | `Looking for a USB DualSense…` |
+| Connected | `true` | `Connected: DualSense over USB (/dev/hidraw1)` |
+| None plugged in | `false` | `No USB DualSense found. Plug one in with a USB cable.` |
+| No permission | `false` | `Found a DualSense at /dev/hidraw1 but can't open it. Install the udev rule (docs/install/linux.md) and replug.` |
+| Can't open, other reason | `false` | `Found a DualSense at /dev/hidraw1 but can't open it: <OS error>` |
+| Unplugged | `false` | `Controller unplugged; looking for a USB DualSense…` |
+| A write failed | `false` | `Controller stopped responding; looking for it again…` |
+| The search itself failed | unchanged | `Error looking for the controller: <OS error>` |
+
+"Unplugged" and "A write failed" last about a second, then become "Connected" or "None plugged in".
+
+`IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
+
+## Live Game Events: `GameEventReceiver` (on main)
+
+| Member | Type | Meaning |
+|---|---|---|
+| `GameEventReceiver.Start()` | returns a receiver | Starts listening. Throws `SocketException` if the port is taken. |
+| `Port` | `int` | The port it listens on (49650). |
+| `Received` | `event Action<GameEvent>` | A Game Event arrived. |
+| `Rejected` | `event Action<string>` | A packet was dropped; the text says why. |
+| `HandlerFailed` | `event Action<Exception>` | Handling a Game Event failed. Listening continues. |
+
+States repeat many times a second even when nothing changes, so don't add a row or animate for every one.
+There is no timestamp on a Game Event; the UI stamps it on arrival.
+
+### Game Event types
+
+| Type | Kind | Fields |
+|---|---|---|
+| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun` |
+
+`GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
+`{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
+unknown one generically instead of failing.
+
+### Errors
+
+| Case | How it arrives | Text |
+|---|---|---|
+| Port already in use | `SocketException` from `Start()`. The App keeps running but receives nothing until restarted. | OS error, e.g. `Address already in use` |
+| Not JSON | `Rejected` | `Not valid JSON: <detail>` |
+| Not a JSON object | `Rejected` | `Packet must be a JSON object.` |
+| No version | `Rejected` | `Missing numeric schemaVersion.` |
+| Other version | `Rejected` | `Unsupported schemaVersion 2 (expected 1).` |
+| No type | `Rejected` | `Missing string type.` |
+| Unknown type | `Rejected` | `Unknown Game Event type 'teleported'.` |
+| Bad fields | `Rejected` | `Invalid equippedWeapon payload: <detail>` |
+
+A few less likely decoder failures also arrive through `Rejected` with their own text.
+
+## Recordings: `RecordingSession` (PR #13)
+
+Call these from the UI thread.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Folder` | `static string` | Where Recordings are saved: `~/.local/share/sense4pc/recordings`. May not exist yet. |
+| `IsRecording` | `bool` | Incoming Game Events are being saved. |
+| `IsReplaying` | `bool` | A Recording is loading or replaying. |
+| `Changed` | `event Action` | One of the two flags changed. |
+| `StartRecording()` | `void` | Starts a new file, `yyyy-MM-dd_HH-mm-ss-fff.jsonl`. Ignored if already recording. |
+| `StopRecording()` | `void` | Ignored if not recording. |
+| `ReplayAsync(path)` | `Task` | Completes when the replay ends, is stopped or fails. Never throws for a bad file. Ignored if already replaying. |
+| `StopReplay()` | `void` | Leaves the last trigger Effect on the controller until the next State. |
+
+- Recording and replaying can run at the same time.
+- During a replay, live Game Events still arrive through `Received` but don't reach the controller.
+
+`Recording.Load(path)` reads a file without playing it. `Events` is a list of `RecordedGameEvent`: `At`
+(`TimeSpan` from the first event) and `GameEvent`. The last `At` is the length; the list can be empty. It reads
+the whole file, so call it off the UI thread.
+
+### Errors
+
+`RecordingSession` reports outcomes only as text, through the `Action<string> log` passed to its constructor.
+
+| Case | Text |
+|---|---|
+| Can't start recording | `✗ can't start recording: <OS error>` |
+| Disk error while recording | `✗ recording stopped: <OS error>` |
+| Error closing the file | `✗ error closing the Recording: <OS error>` |
+| Replay refused | `✗ can't replay <file name>: <reason>` |
+
+The reason for a refused replay is one of these. `Recording.Load` throws `InvalidDataException` with the same
+text, or an `IOException` / `UnauthorizedAccessException` if the file can't be read.
+
+- `This file is not a Recording.`
+- `This Recording uses Game Event schema version 2, but this version of sense-4-pc only understands version 1.`
+- `Line 14 of this Recording is damaged: <detail>`
+
+The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
+`▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>`, `■ replay finished`, `■ replay stopped`.
+
+## Not provided
+
+Don't fake these in shipped UI. Tickets are named where one exists.
+
+| The UI can't know | Ticket |
+|---|---|
+| Which game is running, or whether a Game Adapter is connected. Silence and "no game" look the same. | none |
+| Which trigger Effect is on the controller now | none |
+| Which kind of controller problem it is, other than by the `Status` text | none |
+| Retrying the UDP port without restarting the App | none |
+| Controller battery, model name, or Bluetooth | none |
+| List, rename or delete Recordings; the UI can only read the files in `Folder` | none |
+| Path of the Recording being made, or replay progress, other than from the log text | none |
+| Haptic Effects and the audio output setting | #3 |
+| Profiles: list, active one, Customize, validation errors | #5 |
+| Other Game Events: on foot / in vehicle, weapon fired, damage, vehicle telemetry | #7, #8, #10 |
+| Steam Input setup warnings | #9 |
+| Editing trigger Effects | #11 |

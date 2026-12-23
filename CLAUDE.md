@@ -16,6 +16,10 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### UI contract
+
+What the backend gives the UI, with fields and error cases: `docs/ui-contract.md`. Read it before UI work; update it in the same commit as any backend change that alters it.
+
 ## Layout and build
 
 .NET 10 (`global.json` opts into the Microsoft.Testing.Platform runner). `dotnet test` runs everything; no controller needed.

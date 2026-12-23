@@ -1,5 +1,6 @@
 // Developer tool: sends one Game Event to the App over localhost UDP, for manual checks.
 //   Sense4Pc.SendEvent <none|melee|pistol|rifle|shotgun> [--port N]
+//   Sense4Pc.SendEvent fire <pistol|rifle|shotgun> [--port N]
 //   Sense4Pc.SendEvent --raw '<json>' [--port N]
 using System.Net;
 using System.Net.Sockets;
@@ -23,9 +24,14 @@ else if (rest is [var name] && Enum.TryParse<WeaponClass>(name, ignoreCase: true
 {
     packet = GameEventCodec.Encode(new EquippedWeapon(weaponClass));
 }
+else if (rest is ["fire", var fired] && Enum.TryParse(fired, ignoreCase: true, out weaponClass))
+{
+    packet = GameEventCodec.Encode(new WeaponFired(weaponClass));
+}
 else
 {
     Console.Error.WriteLine($"usage: Sense4Pc.SendEvent <{string.Join('|', Enum.GetNames<WeaponClass>()).ToLowerInvariant()}> [--port N]");
+    Console.Error.WriteLine("       Sense4Pc.SendEvent fire <weapon class> [--port N]");
     Console.Error.WriteLine("       Sense4Pc.SendEvent --raw '<json>' [--port N]");
     return 2;
 }

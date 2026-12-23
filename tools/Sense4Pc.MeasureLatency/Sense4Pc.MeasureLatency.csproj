@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
+    <ProjectReference Include="../../src/Sense4Pc.Device.Linux/Sense4Pc.Device.Linux.csproj" />
+  </ItemGroup>
+</Project>

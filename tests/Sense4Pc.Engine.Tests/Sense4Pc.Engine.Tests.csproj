@@ -12,4 +12,7 @@
     <ProjectReference Include="../../src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
     <ProjectReference Include="../../src/Sense4Pc.Device/Sense4Pc.Device.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="Recordings/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

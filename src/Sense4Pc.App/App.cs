@@ -10,13 +10,14 @@ namespace Sense4Pc.App;
 
 /// <summary>
 /// The tray App: wires the UDP receiver to the Engine and the Engine to the controller, and shows
-/// connection status and a live log of incoming Game Events.
+/// connection status, a live log of incoming Game Events, and the Recording controls.
 /// </summary>
 internal sealed class App : Application
 {
     private IController? _controller;
     private GameEventReceiver? _receiver;
     private MainWindow? _window;
+    private RecordingSession? _session;
 
     public override void Initialize()
     {
@@ -32,6 +33,8 @@ internal sealed class App : Application
         _controller = Composition.CreateController();
         var engine = new EffectEngine(_controller);
         _window = new MainWindow();
+        _session = new RecordingSession(engine, _window.Log);
+        _window.Control(_session);
         _controller.StatusChanged += _window.ShowStatus;
         _window.ShowStatus(_controller.Status);
 
@@ -41,7 +44,7 @@ internal sealed class App : Application
             _receiver.Received += gameEvent =>
             {
                 _window.Log($"← {Describe(gameEvent)}");
-                engine.Handle(gameEvent);
+                _session.Receive(gameEvent);
             };
             _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");
             _receiver.HandlerFailed += ex => _window.Log($"✗ error handling Game Event: {ex.Message}");
@@ -79,9 +82,10 @@ internal sealed class App : Application
     private void Shutdown()
     {
         _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        _session?.Dispose();
         (_controller as IDisposable)?.Dispose();
     }
 
-    private static string Describe(GameEvent gameEvent) =>
+    internal static string Describe(GameEvent gameEvent) =>
         System.Text.Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent));
 }

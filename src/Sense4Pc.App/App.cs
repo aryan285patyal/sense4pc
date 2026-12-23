@@ -50,9 +50,11 @@ internal sealed class App : Application
         try
         {
             _receiver = GameEventReceiver.Start();
+            var logLimit = new TelemetryLogLimit();
             _receiver.Received += gameEvent =>
             {
-                _window.Log($"← {Describe(gameEvent)}");
+                if (logLimit.Allows(gameEvent))
+                    _window.Log($"← {Describe(gameEvent)}");
                 _session.Receive(gameEvent);
             };
             _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");

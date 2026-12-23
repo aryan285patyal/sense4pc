@@ -1,0 +1,5 @@
+{"schemaVersion":1}
+{"atMs":0,"event":{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}}
+{"atMs":100,"event":{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}}
+{"atMs":1500,"event":{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"rifle"}}
+{"atMs":4000,"event":{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"none"}}

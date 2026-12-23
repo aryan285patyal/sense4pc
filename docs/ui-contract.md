@@ -8,8 +8,7 @@ Build the UI against this file. If the UI needs something that isn't here, add i
 [Not provided](#not-provided) instead of inventing a member. A backend change that alters anything
 here updates this file in the same commit.
 
-Each section says where the code is: **on main**, or **PR #13** (written, not merged yet; may still change
-in review).
+Each section says where the code is: **on main**, or the pull request it is waiting in.
 
 ## Rules for every member
 
@@ -119,7 +118,7 @@ unknown one generically instead of failing.
 
 A few less likely decoder failures also arrive through `Rejected` with their own text.
 
-## Recordings: `RecordingSession` (PR #13)
+## Recordings: `RecordingSession` (on main)
 
 Call these from the UI thread.
 

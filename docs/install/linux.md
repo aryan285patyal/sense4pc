@@ -83,3 +83,16 @@ dotnet run --project tools/Sense4Pc.SendEvent -- --raw '{"schemaVersion":2}'   #
 
 Any UDP client works too, e.g.
 `echo -n '{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}' | nc -u -w0 127.0.0.1 49650`.
+
+## Recording and replaying Game Events
+
+**Start recording** in the App window captures every incoming Game Event, with its timing, until you
+press **Stop recording**. Recordings are saved to `~/.local/share/sense4pc/recordings/`.
+
+**Replay a Recording…** plays one back through the Engine to the controller, no game needed. While it
+replays, live Game Events still show in the log (and are captured if you're recording) but don't reach
+the controller.
+
+A Recording is a JSON Lines file: a header with the Game Event schema version, then one Game Event per
+line. The App refuses one made with a different schema version. To turn one into a regression test, copy it to
+`tests/Sense4Pc.Engine.Tests/Recordings/` and replay it as `RecordingTests` does.

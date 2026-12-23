@@ -27,6 +27,6 @@ What the backend gives the UI, with fields and error cases: `docs/ui-contract.md
 - `src/Sense4Pc.Contracts` — Game Event records and the JSON wire codec. Depends on nothing.
 - `src/Sense4Pc.Device` — `IController`, `IHapticOutput`, trigger and haptic Effects, DualSense report bytes. OS-independent.
 - `src/Sense4Pc.Device.Linux` — hidraw `IController`, PipeWire/ALSA `IHapticOutput`; the only shipped Linux code that touches the controller.
-- `src/Sense4Pc.Engine` — `EffectEngine` (Game Event → Effect) and the UDP `GameEventReceiver`. No hardware code.
+- `src/Sense4Pc.Engine` — `EffectEngine` (Game Event → Effect), the UDP `GameEventReceiver`, and Recordings (capture and replay). No hardware code.
 - `src/Sense4Pc.App` — Avalonia tray App; picks the Device layer per OS in `Composition.cs`.
 - `tools/Sense4Pc.SendEvent` — sends a test Game Event. `tools/Sense4Pc.MeasureLatency` — times haptics on a real controller. See `docs/install/linux.md`.

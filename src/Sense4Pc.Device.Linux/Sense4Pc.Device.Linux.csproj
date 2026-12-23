@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Sense4Pc.Device/Sense4Pc.Device.csproj" />
+  </ItemGroup>
+</Project>

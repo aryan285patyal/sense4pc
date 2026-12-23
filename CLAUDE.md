@@ -15,3 +15,14 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Layout and build
+
+.NET 10 (`global.json` opts into the Microsoft.Testing.Platform runner). `dotnet test` runs everything; no controller needed.
+
+- `src/Sense4Pc.Contracts` — Game Event records and the JSON wire codec. Depends on nothing.
+- `src/Sense4Pc.Device` — `IController`, trigger Effects, DualSense report bytes. OS-independent.
+- `src/Sense4Pc.Device.Linux` — hidraw `IController`; the only Linux code that touches the controller.
+- `src/Sense4Pc.Engine` — `EffectEngine` (Game Event → Effect) and the UDP `GameEventReceiver`. No hardware code.
+- `src/Sense4Pc.App` — Avalonia tray App; picks the Device layer per OS in `Composition.cs`.
+- `tools/Sense4Pc.SendEvent` — sends a test Game Event. See `docs/install/linux.md`.

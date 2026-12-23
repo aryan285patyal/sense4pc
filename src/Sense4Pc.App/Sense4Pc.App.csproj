@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>sense4pc</AssemblyName>
+    <RootNamespace>Sense4Pc.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/tray.png" LogicalName="tray.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
+    <ProjectReference Include="../Sense4Pc.Device/Sense4Pc.Device.csproj" />
+    <ProjectReference Include="../Sense4Pc.Device.Linux/Sense4Pc.Device.Linux.csproj" />
+    <ProjectReference Include="../Sense4Pc.Engine/Sense4Pc.Engine.csproj" />
+  </ItemGroup>
+</Project>

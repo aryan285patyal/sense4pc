@@ -1,0 +1,87 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Themes.Fluent;
+using Sense4Pc.Contracts;
+using Sense4Pc.Device;
+using Sense4Pc.Engine;
+
+namespace Sense4Pc.App;
+
+/// <summary>
+/// The tray App: wires the UDP receiver to the Engine and the Engine to the controller, and shows
+/// connection status and a live log of incoming Game Events.
+/// </summary>
+internal sealed class App : Application
+{
+    private IController? _controller;
+    private GameEventReceiver? _receiver;
+    private MainWindow? _window;
+
+    public override void Initialize()
+    {
+        Name = "sense-4-pc";
+        Styles.Add(new FluentTheme());
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
+
+        _controller = Composition.CreateController();
+        var engine = new EffectEngine(_controller);
+        _window = new MainWindow();
+        _controller.StatusChanged += _window.ShowStatus;
+        _window.ShowStatus(_controller.Status);
+
+        try
+        {
+            _receiver = GameEventReceiver.Start();
+            _receiver.Received += gameEvent =>
+            {
+                _window.Log($"← {Describe(gameEvent)}");
+                engine.Handle(gameEvent);
+            };
+            _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");
+            _receiver.HandlerFailed += ex => _window.Log($"✗ error handling Game Event: {ex.Message}");
+            _window.Log($"Listening for Game Events on 127.0.0.1:{_receiver.Port}");
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            _window.Log($"✗ can't listen on 127.0.0.1:{GameEventCodec.DefaultPort}: {ex.Message}. Is sense-4-pc already running?");
+        }
+
+        SetUpTray(desktop);
+        _window.Show();
+        desktop.ShutdownRequested += (_, _) => Shutdown();
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private void SetUpTray(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        using var iconStream = typeof(App).Assembly.GetManifestResourceStream("tray.png")!;
+        var show = new NativeMenuItem("Show window");
+        show.Click += (_, _) => _window?.ShowAndActivate();
+        var quit = new NativeMenuItem("Quit");
+        quit.Click += (_, _) => desktop.Shutdown();
+
+        var tray = new TrayIcon
+        {
+            Icon = new WindowIcon(iconStream),
+            ToolTipText = "sense-4-pc",
+            Menu = new NativeMenu { Items = { show, new NativeMenuItemSeparator(), quit } },
+        };
+        tray.Clicked += (_, _) => _window?.ShowAndActivate();
+        TrayIcon.SetIcons(this, [tray]);
+    }
+
+    private void Shutdown()
+    {
+        _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        (_controller as IDisposable)?.Dispose();
+    }
+
+    private static string Describe(GameEvent gameEvent) =>
+        System.Text.Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent));
+}

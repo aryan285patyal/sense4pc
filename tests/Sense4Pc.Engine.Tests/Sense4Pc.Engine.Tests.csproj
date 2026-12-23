@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/Sense4Pc.Engine/Sense4Pc.Engine.csproj" />
+    <ProjectReference Include="../../src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
+    <ProjectReference Include="../../src/Sense4Pc.Device/Sense4Pc.Device.csproj" />
+  </ItemGroup>
+</Project>

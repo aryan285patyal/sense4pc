@@ -36,6 +36,7 @@ Checked by hand on a USB DualSense, except the shotgun's trigger setting.
 |---|---|
 | **Adaptive triggers** | The right trigger changes with the equipped weapon: pistol, rifle or shotgun |
 | **HD haptics** | Each shot plays a pulse in the grips, different for each weapon, while the controller's headset jack keeps working |
+| **Profiles** | Change how the game feels by editing a file. Saving applies it at once, and a mistake keeps the last working version. [Guide](docs/profiles.md) |
 | **Reconnecting** | Unplug the controller and plug it back in, and haptics recover on their own |
 | **Bad input** | Broken or unknown events are logged and ignored |
 
@@ -45,17 +46,16 @@ Checked by hand on a USB DualSense, except the shotgun's trigger setting.
 
 | Feature | State |
 |---|---|
-| **Profiles** ([#19](https://github.com/aryan285patyal/sense4pc/pull/19)) | Change how a game feels by editing a file, with no code. Built and waiting to be merged. |
 | **GTA V adapter** ([#18](https://github.com/aryan285patyal/sense4pc/pull/18)) | Reports your weapon, and whether you're on foot or in a vehicle. Built, but not yet run in the game. |
 
 ### ❌ Not working yet
 
 | Limit | Details |
 |---|---|
-| **Haptics are slower than planned** | The goal was 30 ms. The median is 72 ms, or 56 ms in exclusive mode. About 50 ms of that appears to be the controller itself, so the goal is probably out of reach. [Measurements](docs/install/linux.md#latency) |
+| **Haptics are slower than planned** | The goal was 30 ms. The median is 80 ms, or 56 ms in exclusive mode. About 50 ms of that appears to be the controller itself, so the goal is probably out of reach. [Measurements](docs/install/linux.md#latency) |
 | **One haptic effect at a time** | A new one cuts off the one before it ([#6](https://github.com/aryan285patyal/sense4pc/issues/6)) |
 | **GTA's own rumble mutes our haptics** | Turning vibration off in the game or in Steam Input is the first fix to try ([ADR 0005](docs/adr/0005-trigger-arbitration-decided-by-spike.md)) |
-| **Left trigger** | Nothing uses it yet |
+| **Left trigger** | The built-in Profile doesn't use it yet |
 | **Bluetooth and Windows** | Only USB on Linux is supported |
 | **Installer** | There are no releases, so you build it from source |
 
@@ -108,7 +108,7 @@ flowchart LR
     A -. "Game Events<br/>JSON over local UDP" .-> E["Engine"]
     T["Test tool"] -- "Game Events" --> E
     R["Recording"] -- "replay" --> E
-    P["Profile<br/>(in progress)"] -.-> E
+    P["Profile"] --> E
     E --> TR["Triggers"]
     E --> H["Grip haptics"]
 ```

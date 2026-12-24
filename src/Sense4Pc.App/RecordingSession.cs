@@ -10,6 +10,7 @@ namespace Sense4Pc.App;
 /// </summary>
 internal sealed class RecordingSession(EffectEngine engine, Action<string> log) : IDisposable
 {
+    private readonly TelemetryLogLimit _logLimit = new();
     private volatile RecordingWriter? _writer;
     private volatile CancellationTokenSource? _replay;
 
@@ -119,7 +120,8 @@ internal sealed class RecordingSession(EffectEngine engine, Action<string> log) 
 
     private void Replay(GameEvent gameEvent)
     {
-        log($"▶ {App.Describe(gameEvent)}");
+        if (_logLimit.Allows(gameEvent))
+            log($"▶ {App.Describe(gameEvent)}");
         engine.Handle(gameEvent);
     }
 }

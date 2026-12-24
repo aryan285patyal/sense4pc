@@ -12,6 +12,9 @@ namespace Sense4Pc.Device.Linux;
 /// Below it PipeWire keeps a hidden sink with all four device channels, AUX0 to AUX3, and that is the
 /// one targeted here. If it is missing the stream fails: it must never fall back to the default sink,
 /// or haptics would come out of the user's speakers.
+///
+/// Blocks are 256 frames (5.3 ms) because the garbage collector pauses this callback for 2 to 3 ms. With 128
+/// frames that made blocks late, felt as steps in a continuous Effect.
 /// </remarks>
 internal sealed unsafe partial class PipeWireHapticStream : HapticStream
 {
@@ -58,7 +61,7 @@ internal sealed unsafe partial class PipeWireHapticStream : HapticStream
                 {
                   media.type = Audio, media.category = Playback, media.role = Game
                   node.name = sense4pc-haptics, node.description = "sense-4-pc haptics"
-                  node.latency = 128/48000
+                  node.latency = 256/48000
                   target.object = alsa_output.hw_{{cardId}}_0
                   node.dont-fallback = true, node.dont-reconnect = true, node.dont-move = true
                   stream.dont-remix = true, state.restore-props = false, state.restore-target = false

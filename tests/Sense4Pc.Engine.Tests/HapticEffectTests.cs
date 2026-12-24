@@ -8,7 +8,7 @@ public class HapticEffectTests
     public void Firing_a_pistol_plays_one_short_pulse_in_both_grips()
     {
         var haptics = new FakeHapticOutput();
-        var engine = new EffectEngine(new FakeController(), haptics);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta);
 
         engine.Handle(new WeaponFired(WeaponClass.Pistol));
         haptics.Pull(milliseconds: 100);
@@ -23,7 +23,7 @@ public class HapticEffectTests
     public void A_pulse_fades_in_and_out_instead_of_clicking()
     {
         var haptics = new FakeHapticOutput();
-        var engine = new EffectEngine(new FakeController(), haptics);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta);
 
         engine.Handle(new WeaponFired(WeaponClass.Pistol));
         haptics.Pull(milliseconds: 60);
@@ -42,7 +42,7 @@ public class HapticEffectTests
     public void Each_weapon_class_has_its_own_pulse(WeaponClass weaponClass, int durationMs, int cycles)
     {
         var haptics = new FakeHapticOutput();
-        var engine = new EffectEngine(new FakeController(), haptics);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta);
 
         engine.Handle(new WeaponFired(weaponClass));
         haptics.Pull(milliseconds: 300);
@@ -58,7 +58,7 @@ public class HapticEffectTests
     public void Weapons_that_do_not_fire_play_nothing(WeaponClass weaponClass)
     {
         var haptics = new FakeHapticOutput();
-        var engine = new EffectEngine(new FakeController(), haptics);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta);
 
         engine.Handle(new WeaponFired(weaponClass));
         haptics.Pull(milliseconds: 100);
@@ -70,7 +70,7 @@ public class HapticEffectTests
     public void Firing_again_restarts_the_pulse()
     {
         var haptics = new FakeHapticOutput();
-        var engine = new EffectEngine(new FakeController(), haptics);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta);
 
         engine.Handle(new WeaponFired(WeaponClass.Shotgun));
         haptics.Pull(milliseconds: 100);
@@ -87,7 +87,7 @@ public class HapticEffectTests
     {
         var haptics = new FakeHapticOutput();
         var time = new ManualTime();
-        var engine = new EffectEngine(new FakeController(), haptics, time);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta, time);
 
         engine.Handle(new WeaponFired(WeaponClass.Pistol));
         time.Advance(TimeSpan.FromSeconds(3));
@@ -101,7 +101,7 @@ public class HapticEffectTests
     {
         var haptics = new FakeHapticOutput();
         var time = new ManualTime();
-        var engine = new EffectEngine(new FakeController(), haptics, time);
+        var engine = new EffectEngine(new FakeController(), haptics, Profiles.Gta, time);
 
         engine.Handle(new WeaponFired(WeaponClass.Shotgun));
         haptics.Pull(milliseconds: 20);
@@ -109,14 +109,6 @@ public class HapticEffectTests
         haptics.Pull(milliseconds: 200);
 
         Assert.All(haptics.Left.Skip(20 * 48), sample => Assert.Equal(0f, sample));
-    }
-
-    private sealed class ManualTime : TimeProvider
-    {
-        private long _ticks;
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public override long GetTimestamp() => _ticks;
-        public void Advance(TimeSpan by) => _ticks += by.Ticks;
     }
 
     private static float PeakBetween(List<float> samples, int fromMs, int toMs) =>

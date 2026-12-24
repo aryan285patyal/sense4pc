@@ -12,7 +12,7 @@ internal sealed class ProfileReader(string folder)
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false };
 
     private readonly List<string> _errors = [];
-    private readonly Dictionary<string, HapticEffect> _clips = [];
+    private readonly Dictionary<string, HapticEffect> _sounds = [];
 
     public ProfileResult Read(string json)
     {
@@ -61,18 +61,18 @@ internal sealed class ProfileReader(string folder)
                 Try($"effects.{name}", () => CheckEffect(name, effect));
         }
 
-        var rules = new List<ProfileRule>();
-        foreach (var (index, rule) in root.GetProperty("rules").EnumerateArray().Index())
-            rules.Add(ReadRule($"rules[{index}]", rule, effects));
+        var links = new List<ProfileLink>();
+        foreach (var (index, link) in root.GetProperty("links").EnumerateArray().Index())
+            links.Add(ReadLink($"links[{index}]", link, effects));
 
         return _errors.Count > 0
             ? new ProfileResult(null, _errors)
-            : new ProfileResult(new Profile(root.GetProperty("game").GetString()!, rules), []);
+            : new ProfileResult(new Profile(root.GetProperty("game").GetString()!, links), []);
     }
 
     private void CheckEffect(string name, JsonElement effect)
     {
-        // Rules check this against their own Game Event; this also covers Effects no rule uses yet.
+        // Links check this against their own Game Event; this also covers Effects no Link uses yet.
         foreach (var setting in effect.EnumerateObject().Where(setting => setting.Value.ValueKind == JsonValueKind.Object))
         {
             var from = setting.Value.GetProperty("from").GetString()!;
@@ -84,36 +84,36 @@ internal sealed class ProfileReader(string folder)
         {
             case "weapon" when Whole(effect, "end") <= Whole(effect, "start"):
                 throw new ProfileException("end must be after start");
-            case "clip":
-                _clips[name] = ReadClip(effect);
+            case "sound":
+                _sounds[name] = ReadSound(effect);
                 break;
         }
     }
 
-    private ProfileRule ReadRule(string path, JsonElement rule, Dictionary<string, JsonElement> effects)
+    private ProfileLink ReadLink(string path, JsonElement link, Dictionary<string, JsonElement> effects)
     {
-        var gameEvent = GameEventCodec.EventTypes[rule.GetProperty("on").GetString()!];
-        return new ProfileRule(
+        var gameEvent = GameEventCodec.EventTypes[link.GetProperty("on").GetString()!];
+        return new ProfileLink(
             gameEvent,
-            ReadCondition(rule, gameEvent),
-            Link("leftTrigger", ReadTrigger),
-            Link("rightTrigger", ReadTrigger),
-            Link("haptic", ReadHaptic));
+            ReadCondition(link, gameEvent),
+            Output("leftTrigger", ReadTrigger),
+            Output("rightTrigger", ReadTrigger),
+            Output("haptic", ReadHaptic));
 
-        T? Link<T>(string output, Func<string, JsonElement, Type, T> read) where T : class
+        T? Output<T>(string output, Func<string, JsonElement, Type, T> read) where T : class
         {
-            if (!rule.TryGetProperty(output, out var link))
+            if (!link.TryGetProperty(output, out var effectName))
                 return null;
-            var name = link.GetString()!;
+            var name = effectName.GetString()!;
             return Try($"{path}.{output}", () => effects.TryGetValue(name, out var effect)
                 ? read(name, effect, gameEvent)
                 : throw new ProfileException($"there is no Effect named '{name}'"));
         }
     }
 
-    private static Func<GameEvent, bool> ReadCondition(JsonElement rule, Type gameEvent)
+    private static Func<GameEvent, bool> ReadCondition(JsonElement link, Type gameEvent)
     {
-        if (!rule.TryGetProperty("when", out var when))
+        if (!link.TryGetProperty("when", out var when))
             return _ => true;
         var conditions = when.EnumerateObject()
             .Select(condition =>
@@ -158,30 +158,31 @@ internal sealed class ProfileReader(string folder)
         if (type is "off" or "resistance" or "weapon")
             throw new ProfileException($"'{name}' is a trigger Effect, not a haptic Effect");
         if (GameEventFields.IsMoment(gameEvent) && type == "continuous")
-            throw new ProfileException($"'{name}' is continuous, but this Game Event is a Moment: use a pulse or a clip");
+            throw new ProfileException($"'{name}' is continuous, but this Game Event is a Moment: use a pulse or a sound");
         if (!GameEventFields.IsMoment(gameEvent) && type != "continuous")
             throw new ProfileException($"'{name}' plays once, but this Game Event is a State: use a continuous Effect");
 
+        var grips = effect.TryGetProperty("grips", out var choice) ? Enum.Parse<Grips>(choice.GetString()!, ignoreCase: true) : Grips.Both;
         switch (type)
         {
             case "pulse":
-                var pulse = new HapticEffect.Pulse(Number("frequency"), Number("amplitude"), Ms("attackMs"), Ms("releaseMs"), Ms("durationMs"));
+                var pulse = new HapticEffect.Pulse(Number("frequency"), Number("amplitude"), Ms("attackMs"), Ms("releaseMs"), Ms("durationMs")) { Grips = grips };
                 return _ => pulse;
-            case "clip":
-                // Missing only if the clip failed to load, which is already reported.
-                var clip = _clips.GetValueOrDefault(name);
-                return _ => clip!;
+            case "sound":
+                // Missing only if the Sound failed to load, which is already reported.
+                var sound = _sounds.GetValueOrDefault(name);
+                return _ => sound! with { Grips = grips };
             default:
                 var frequency = Setting.Read(effect.GetProperty("frequency"), gameEvent);
                 var amplitude = Setting.Read(effect.GetProperty("amplitude"), gameEvent);
-                return e => new HapticEffect.Continuous(frequency.For(e), amplitude.For(e));
+                return e => new HapticEffect.Continuous(frequency.For(e), amplitude.For(e)) { Grips = grips };
         }
 
         double Number(string setting) => effect.GetProperty(setting).GetDouble();
         TimeSpan Ms(string setting) => TimeSpan.FromMilliseconds(Number(setting));
     }
 
-    private HapticEffect.Clip ReadClip(JsonElement effect)
+    private HapticEffect.Sound ReadSound(JsonElement effect)
     {
         var file = effect.GetProperty("file").GetString()!;
         try
@@ -190,7 +191,7 @@ internal sealed class ProfileReader(string folder)
             var path = Path.GetFullPath(file, root);
             if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 throw new ProfileException($"'{file}' must be inside the Profile's folder");
-            return new HapticEffect.Clip(WavFile.Read(path), effect.TryGetProperty("volume", out var volume) ? volume.GetDouble() : 1);
+            return new HapticEffect.Sound(WavFile.Read(path), effect.TryGetProperty("volume", out var volume) ? volume.GetDouble() : 1);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {

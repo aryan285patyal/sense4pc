@@ -176,7 +176,7 @@ game so far. The constructor loads the Profile and never throws for problems wit
 | `UserProfilePath` | `string` | The User Profile's file, `<folder>/<game>.json`. May not exist. |
 | `Current` | `ProfileStatus` | See below. |
 | `Start()` | `void` | Starts looking for changes. The App calls it once, after everything has subscribed to `Changed`. |
-| `Changed` | `event Action<ProfileStatus>` | The User Profile was saved, fixed, broken or deleted, or a WAV clip changed. Within a second of the save. |
+| `Changed` | `event Action<ProfileStatus>` | The User Profile was saved, fixed, broken or deleted, or a Sound changed. Within a second of the save. |
 | `Customize()` | returns `UserProfilePath` | Copies the Built-in Profile there, plus `profile.schema.json` for editors. Never overwrites an existing User Profile. Throws `IOException` or `UnauthorizedAccessException`. `Changed` follows. |
 
 `ProfileStatus` has `Profile` (the one in use; `Profile.Game` is its game ID), `IsBuiltIn` and `Errors`:
@@ -191,7 +191,7 @@ game so far. The constructor loads the Profile and never throws for problems wit
 To go back to the Built-in Profile, delete `UserProfilePath`; `Changed` follows.
 
 `Profile.Parse(json, folder)` checks a Profile without using it. It returns all mistakes of one kind at once: first wrong
-settings, names and ranges; when those are fixed, broken links between rules, Effects and clips. `ProfileSchema.Json` is
+settings, names and ranges; when those are fixed, names that don't exist and Sounds that can't be used. `ProfileSchema.Json` is
 the JSON Schema, with the allowed range of every setting. The format is described in [profiles.md](profiles.md).
 
 ### Errors
@@ -201,8 +201,8 @@ Each is one line, `<place>: <what is wrong>`, in English:
 - `effects.pistol-trigger.strength: 12 should be at most 8`
 - `effects.pistol-trigger.strenght: not a known setting here`
 - `effects.pistol-trigger: missing strength`
-- `rules[2].when.weaponClass: must be one of none, melee, pistol, rifle, shotgun, heavy`
-- `rules[2].haptic: there is no Effect named 'pistol-shto'`
+- `links[2].when.weaponClass: must be one of none, melee, pistol, rifle, shotgun, heavy`
+- `links[2].haptic: there is no Effect named 'pistol-shto'`
 - `effects.boom: can't use 'boom.wav': no such file`
 - `Profile: not valid JSON (line 12): <detail>`
 - `can't use the Profile folder <path>: <OS error>`
@@ -222,7 +222,7 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
 | Creating, changing or saving a Profile through code; the UI can only edit the file | #11 |
-| The names, Effects and rules inside a `Profile`, other than from its JSON | #11 |
+| The names, Effects and Links inside a `Profile`, other than from its JSON | #11 |
 | Playing one Effect to try it | #11 |
 | Other Game Events: damage, speed, throttle, brake | #8, #10 |
 | Steam Input setup warnings | #9 |

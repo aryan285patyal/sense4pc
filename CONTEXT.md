@@ -25,11 +25,29 @@ _Avoid_: telemetry, status
 ### Producing feel
 
 **Effect**:
-A concrete controller output: a trigger resistance setting or a haptic waveform.
-_Avoid_: feedback, vibration, rumble
+A concrete controller output with a name: a Trigger Effect or a Haptic Effect. It belongs to one Profile, which can use it for several Game Events; editing it changes all of them.
+_Avoid_: feedback, vibration, rumble, feel
+
+**Trigger Effect**:
+An Effect that sets how one trigger (L2 or R2) pushes back over its travel.
+
+**Haptic Effect**:
+An Effect that plays a waveform in the left Grip, the right Grip or both. The waveform is either described by a few values or taken from a Sound.
+
+**Grip**:
+One of the controller's two handles, left or right, each with its own haptic actuator.
+_Avoid_: motor, side
+
+**Sound**:
+An audio file the user has added to a User Profile for a Haptic Effect to play.
+_Avoid_: clip, sample, upload
+
+**Link**:
+The connection in a Profile that makes a Game Event set off an Effect ("the Shotgun fired Link plays Shotgun boom").
+_Avoid_: mapping, rule, binding
 
 **Profile**:
-User-editable data, one per game, that maps Game Events to Effects. Profiles decide how a game feels; Game Adapters only decide what happened.
+User-editable data, one per game, that holds its Effects and the Links from Game Events to them. Profiles decide how a game feels; Game Adapters only decide what happened.
 _Avoid_: config, preset, mapping file
 
 **Built-in Profile**:

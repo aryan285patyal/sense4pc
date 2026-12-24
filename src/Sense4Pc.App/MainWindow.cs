@@ -7,7 +7,7 @@ using Avalonia.Threading;
 
 namespace Sense4Pc.App;
 
-/// <summary>Small status window: controller connection, Recording controls and a live log. Closing it hides it to the tray.</summary>
+/// <summary>Small status window: controller connection, Profile, Recording controls and a live log. Closing it hides it to the tray.</summary>
 internal sealed class MainWindow : Window
 {
     private const int MaxLogLines = 500;
@@ -28,7 +28,7 @@ internal sealed class MainWindow : Window
     {
         Title = "sense-4-pc";
         Width = 560;
-        Height = 440;
+        Height = 540;
 
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
         _logView = new ListBox { ItemsSource = _log, FontFamily = new FontFamily("monospace"), FontSize = 12 };
@@ -40,6 +40,7 @@ internal sealed class MainWindow : Window
         header.Children.Add(_hapticsStatus);
         header.Children.Add(_exclusiveHaptics);
         _exclusiveHaptics.IsCheckedChanged += (_, _) => ExclusiveHapticsChanged?.Invoke(ExclusiveHaptics);
+        header.Children.Add(ProfilePanel);
         header.Children.Add(new TextBlock { Text = "Game Events", Opacity = 0.7, Margin = new Avalonia.Thickness(0, 8, 0, 0) });
         var recordingButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         recordingButtons.Children.Add(_record);
@@ -51,6 +52,8 @@ internal sealed class MainWindow : Window
         Content = panel;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
     }
+
+    public ProfilePanel ProfilePanel { get; } = new();
 
     public event Action<bool>? ExclusiveHapticsChanged;
 

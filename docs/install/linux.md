@@ -40,6 +40,10 @@ dotnet test                              # the test suite; no controller needed
 dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49650
 ```
 
+## Changing how a game feels
+
+Press **Customize** in the App, then edit `~/.config/sense-4-pc/profiles/gta-v-enhanced.json`. See [profiles.md](../profiles.md).
+
 ## Haptics
 
 The controller's grips are driven as sound, on channels 3 and 4 of its USB audio device. There are two modes,
@@ -48,7 +52,7 @@ switched with the **Exclusive haptics** checkbox in the App window (saved in `~/
 - **Shared (default)** goes through PipeWire. The controller's speaker and headset jack keep working. It needs the
   controller's normal audio profile ("HiFi"), not "Pro Audio", because it uses the hidden four-channel sink
   `alsa_output.hw_Controller_0` that PipeWire only creates there (seen with PipeWire 1.6.2 and WirePlumber 0.5.13).
-- **Exclusive** opens the ALSA device directly. It is about 16 ms faster, but nothing else can use the controller's
+- **Exclusive** opens the ALSA device directly. It is about 24 ms faster, but nothing else can use the controller's
   speaker or headset jack. After switching, it can take a few seconds for PipeWire to let go of the device.
 
 ### Latency
@@ -58,13 +62,17 @@ each). The target in #3 was 30 ms:
 
 | mode | median | 95th percentile |
 |---|---|---|
-| shared | 72 ms | 76 ms |
+| shared | 80 ms (30 shots) | 84 ms |
 | exclusive | 56 ms | 60 ms |
 
 **Neither mode meets the target, and it's probably out of reach for software.** About 50 ms of it appears to be the
 controller itself. In one-off tests (not in this repo), a plain HID rumble command with no audio involved also took 56 ms,
 and writing audio straight to the device without the App gave the same delay. The sensor isn't late (tapping a button shows up as
-movement within 0-8 ms). Our own share is roughly 20 ms shared and 8 ms exclusive.
+movement within 0-8 ms). Our own share is roughly 28 ms shared and 8 ms exclusive.
+
+Shared mode was 72 ms with blocks half the size, but .NET's garbage collector pauses then made blocks late, felt as steps
+in a continuous Effect. Exclusive mode keeps its small
+blocks for low latency: with an engine running it had 3 dropouts in the first 15 seconds after start, then none.
 
 To measure again, start the App, lay the controller still on something soft and run
 `dotnet run --project tools/Sense4Pc.MeasureLatency`.

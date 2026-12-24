@@ -1,0 +1,27 @@
+{
+  "$schema": "./profile.schema.json",
+  "profileVersion": 1,
+  "game": "gta-v-enhanced",
+  "effects": {
+    "pistol-trigger": { "type": "weapon", "start": 4, "end": 6, "strength": 6 },
+    "rifle-trigger": { "type": "resistance", "position": 3, "strength": 4 },
+    "shotgun-trigger": { "type": "resistance", "position": 2, "strength": 7 },
+    "pistol-shot": { "type": "pulse", "frequency": 160, "amplitude": 0.8, "attackMs": 2, "releaseMs": 40, "durationMs": 60 },
+    "rifle-shot": { "type": "pulse", "frequency": 130, "amplitude": 0.9, "attackMs": 2, "releaseMs": 30, "durationMs": 50 },
+    "shotgun-shot": { "type": "pulse", "frequency": 70, "amplitude": 1.0, "attackMs": 2, "releaseMs": 100, "durationMs": 140 },
+    "engine": {
+      "type": "continuous",
+      "frequency": { "from": "rpm", "in": [0, 1], "out": [35, 120] },
+      "amplitude": { "from": "rpm", "in": [0, 1], "out": [0.15, 0.5] }
+    }
+  },
+  "links": [
+    { "on": "equippedWeapon", "when": { "weaponClass": "pistol" }, "rightTrigger": "pistol-trigger" },
+    { "on": "equippedWeapon", "when": { "weaponClass": "rifle" }, "rightTrigger": "rifle-trigger" },
+    { "on": "equippedWeapon", "when": { "weaponClass": "shotgun" }, "rightTrigger": "shotgun-trigger" },
+    { "on": "weaponFired", "when": { "weaponClass": "pistol" }, "haptic": "pistol-shot" },
+    { "on": "weaponFired", "when": { "weaponClass": "rifle" }, "haptic": "rifle-shot" },
+    { "on": "weaponFired", "when": { "weaponClass": "shotgun" }, "haptic": "shotgun-shot" },
+    { "on": "vehicleTelemetry", "haptic": "engine" }
+  ]
+}

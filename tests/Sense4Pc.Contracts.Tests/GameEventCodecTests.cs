@@ -33,6 +33,15 @@ public class GameEventCodecTests
         Assert.IsAssignableFrom<State>(result.GameEvent);
     }
 
+    [Fact]
+    public void Decodes_on_foot_and_in_vehicle_States()
+    {
+        Assert.Equal(new PlayerOnFoot(), Decode("""{"schemaVersion":1,"type":"playerOnFoot"}""").GameEvent);
+        Assert.Equal(new PlayerInVehicle(), Decode("""{"schemaVersion":1,"type":"playerInVehicle"}""").GameEvent);
+        Assert.IsAssignableFrom<State>(new PlayerOnFoot());
+        Assert.IsAssignableFrom<State>(new PlayerInVehicle());
+    }
+
     [Theory]
     [InlineData("""{"schemaVersion":1,"type":"weaponFired"}""", "weaponFired")]
     [InlineData("""{"schemaVersion":2,"type":"equippedWeapon","weaponClass":"pistol"}""", "schemaVersion")]
@@ -55,12 +64,44 @@ public class GameEventCodecTests
         Assert.Contains(reasonMentions, result.Error);
     }
 
-    [Fact]
-    public void Encodes_the_documented_wire_form()
+    public static TheoryData<GameEvent, string> WireForms => new()
     {
-        var json = Encoding.UTF8.GetString(GameEventCodec.Encode(new EquippedWeapon(WeaponClass.Rifle)));
+        { new EquippedWeapon(WeaponClass.Rifle), """{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"rifle"}""" },
+        { new EquippedWeapon(WeaponClass.Heavy), """{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"heavy"}""" },
+        { new WeaponFired(WeaponClass.Shotgun), """{"schemaVersion":1,"type":"weaponFired","weaponClass":"shotgun"}""" },
+        { new VehicleTelemetry(0.75), """{"schemaVersion":1,"type":"vehicleTelemetry","rpm":0.75}""" },
+        { new VehicleTelemetry(1), """{"schemaVersion":1,"type":"vehicleTelemetry","rpm":1}""" },
+        { new PlayerOnFoot(), """{"schemaVersion":1,"type":"playerOnFoot"}""" },
+        { new PlayerInVehicle(), """{"schemaVersion":1,"type":"playerInVehicle"}""" },
+    };
 
-        Assert.Equal("""{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"rifle"}""", json);
+    [Fact]
+    public void Encodes_numbers_the_same_in_every_language()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+        try
+        {
+            Assert.Contains("\"rpm\":0.75}", Encoding.UTF8.GetString(GameEventCodec.Encode(new VehicleTelemetry(0.75))));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Fact]
+    public void Refuses_to_encode_a_number_JSON_cannot_hold()
+    {
+        Assert.Throws<ArgumentException>(() => GameEventCodec.Encode(new VehicleTelemetry(double.NaN)));
+    }
+
+    [Theory]
+    [MemberData(nameof(WireForms))]
+    public void Encodes_the_documented_wire_form(GameEvent gameEvent, string json)
+    {
+        Assert.Equal(json, Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent)));
+        Assert.Equal(gameEvent, Decode(json).GameEvent);
     }
 
     [Fact]

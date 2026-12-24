@@ -71,7 +71,8 @@ and writing audio straight to the device without the App gave the same delay. Th
 movement within 0-8 ms). Our own share is roughly 28 ms shared and 8 ms exclusive.
 
 Shared mode was 72 ms with blocks half the size, but .NET's garbage collector pauses then made blocks late, felt as steps
-in a continuous Effect. Exclusive mode still uses small blocks and hasn't been checked for this.
+in a continuous Effect. Exclusive mode keeps its small
+blocks for low latency: with an engine running it had 3 dropouts in the first 15 seconds after start, then none.
 
 To measure again, start the App, lay the controller still on something soft and run
 `dotnet run --project tools/Sense4Pc.MeasureLatency`.

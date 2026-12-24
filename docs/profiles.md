@@ -51,9 +51,14 @@ a State, the outputs its other rules drive are released.
 
 | `on` | Kind | `when` | Numbers to follow | Outputs |
 |---|---|---|---|---|
-| `equippedWeapon` | State | `weaponClass`: `none`, `melee`, `pistol`, `rifle`, `shotgun` | | `leftTrigger`, `rightTrigger`, `haptic` |
+| `equippedWeapon` | State | `weaponClass`: `none`, `melee`, `pistol`, `rifle`, `shotgun`, `heavy` | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `weaponFired` | Moment | `weaponClass` | | `haptic` |
+| `playerOnFoot` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
+| `playerInVehicle` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `vehicleTelemetry` | State | | `rpm`, 0 to 1 | `leftTrigger`, `rightTrigger`, `haptic` |
+
+If a `playerInVehicle` rule sets a trigger, add a `playerOnFoot` rule with an `off` Effect to release it, and the other
+way round. When several States drive the same trigger, the latest one wins until ticket #6 adds priorities.
 
 A trigger keeps its last Effect if the game stops sending; a `continuous` haptic stops after half a second.
 

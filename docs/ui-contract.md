@@ -97,9 +97,11 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 
 | Type | Kind | Fields |
 |---|---|---|
-| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun` |
+| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun`, `Heavy` |
 | `WeaponFired` | Moment | `WeaponClass`, as above. One per shot. |
-| `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. (Pull request for #5.) |
+| `PlayerOnFoot` | State | None. Replaces `PlayerInVehicle`. |
+| `PlayerInVehicle` | State | None. Replaces `PlayerOnFoot`. Driver or passenger. |
+| `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. |
 
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
@@ -163,7 +165,7 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>` (`VehicleTelemetry` at most once a second), `■ replay finished`, `■ replay stopped`.
 
-## Profiles: `ProfileStore` (pull request for #5)
+## Profiles: `ProfileStore` (on main)
 
 One per game. The App creates it with `new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced")`, the only
 game so far. The constructor loads the Profile and never throws for problems with the user's files.
@@ -199,7 +201,7 @@ Each is one line, `<place>: <what is wrong>`, in English:
 - `effects.pistol-trigger.strength: 12 should be at most 8`
 - `effects.pistol-trigger.strenght: not a known setting here`
 - `effects.pistol-trigger: missing strength`
-- `rules[2].when.weaponClass: must be one of none, melee, pistol, rifle, shotgun`
+- `rules[2].when.weaponClass: must be one of none, melee, pistol, rifle, shotgun, heavy`
 - `rules[2].haptic: there is no Effect named 'pistol-shto'`
 - `effects.boom: can't use 'boom.wav': no such file`
 - `Profile: not valid JSON (line 12): <detail>`
@@ -222,6 +224,6 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Creating, changing or saving a Profile through code; the UI can only edit the file | #11 |
 | The names, Effects and rules inside a `Profile`, other than from its JSON | #11 |
 | Playing one Effect to try it | #11 |
-| Other Game Events: on foot / in vehicle, damage, speed, throttle, brake | #7, #8, #10 |
+| Other Game Events: damage, speed, throttle, brake | #8, #10 |
 | Steam Input setup warnings | #9 |
 | Editing trigger Effects | #11 |

@@ -11,7 +11,7 @@ public class RecordingTests
     public async Task Replaying_a_Recording_through_the_Engine_produces_its_Effects()
     {
         var controller = new FakeController();
-        var engine = new EffectEngine(controller, new FakeHapticOutput());
+        var engine = new EffectEngine(controller, new FakeHapticOutput(), Profiles.Gta);
         var recording = Recording.Load(Fixture("weapon-swap.jsonl"));
 
         await recording.ReplayAsync(engine.Handle, new SkippingClock(), TestContext.Current.CancellationToken);
@@ -131,12 +131,5 @@ public class RecordingTests
         var path = Path.Combine(directory.Path, "bad.jsonl");
         File.WriteAllLines(path, lines);
         return Assert.Throws<InvalidDataException>(() => Recording.Load(path)).Message;
-    }
-
-    private sealed class TemporaryDirectory : IDisposable
-    {
-        public string Path { get; } = Directory.CreateTempSubdirectory("sense4pc-tests-").FullName;
-
-        public void Dispose() => Directory.Delete(Path, recursive: true);
     }
 }

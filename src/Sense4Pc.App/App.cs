@@ -19,6 +19,7 @@ internal sealed class App : Application
     private GameEventReceiver? _receiver;
     private MainWindow? _window;
     private RecordingSession? _session;
+    private ProfileStore? _profiles;
 
     public override void Initialize()
     {
@@ -35,7 +36,12 @@ internal sealed class App : Application
         _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
         SetUpHaptics(_haptics, _window);
-        var engine = new EffectEngine(_controller, _haptics);
+        // The only game so far. Choosing by running game needs a Game Adapter to say which one it is.
+        _profiles = new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced");
+        var engine = new EffectEngine(_controller, _haptics, _profiles.Current.Profile);
+        _profiles.Changed += status => engine.Use(status.Profile);
+        _window.ProfilePanel.Connect(_profiles, _window.Log);
+        _profiles.Start();
         _session = new RecordingSession(engine, _window.Log);
         _window.ConnectRecordingButtons(_session);
         _controller.StatusChanged += _window.ShowStatus;
@@ -44,9 +50,11 @@ internal sealed class App : Application
         try
         {
             _receiver = GameEventReceiver.Start();
+            var logLimit = new TelemetryLogLimit();
             _receiver.Received += gameEvent =>
             {
-                _window.Log($"← {Describe(gameEvent)}");
+                if (logLimit.Allows(gameEvent))
+                    _window.Log($"← {Describe(gameEvent)}");
                 _session.Receive(gameEvent);
             };
             _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");
@@ -117,10 +125,10 @@ internal sealed class App : Application
     {
         _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
         _session?.Dispose();
+        _profiles?.Dispose();
         (_haptics as IDisposable)?.Dispose();
         (_controller as IDisposable)?.Dispose();
     }
-
     internal static string Describe(GameEvent gameEvent) =>
         System.Text.Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent));
 }

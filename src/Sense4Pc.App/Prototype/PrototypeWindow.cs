@@ -78,7 +78,7 @@ internal sealed class PrototypeWindow : Window
 
     private void Build()
     {
-        (Session.Touched, Session.Fired) = (null, null);
+        (Session.Touched, Session.Fired, Session.Pulled) = (null, null, null);
         Title = $"PROTOTYPE sense-4-pc, {Session.State}";
         var layers = new Panel();
         layers.Children.Add(Session.Page switch { Page.Games => GamesPage.Build(Session), Page.Controller => ControllerPage.Build(Session, this), _ => DiagnosticsPage.Build(Session) });
@@ -95,7 +95,9 @@ internal sealed class PrototypeWindow : Window
         var states = Enum.GetValues<FakeState>();
         var pick = Shared.Pick(states.Select(x => x.ToString()), Session.State.ToString(), x => x, x => Show(Enum.Parse<FakeState>(x), Session.Page));
         pick.MinWidth = 190;
+        var pull = new Slider { Maximum = 1, Value = Session.Pull, Width = 180 };
+        pull.ValueChanged += (_, a) => Session.SetPull(a.NewValue);
         TextBlock Label(string text) => new() { Text = text, Foreground = Brushes.Black, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        return new Border { Background = Brush.Parse("#FFD84D"), Padding = new Thickness(12, 4), Child = Row(10, Label("PROTOTYPE, fake data. Show state:"), pick, Label("Switching state drops your edits.")) };
+        return new Border { Background = Brush.Parse("#FFD84D"), Padding = new Thickness(12, 4), Child = Row(10, Label("PROTOTYPE, fake data. Show state:"), pick, Label("(drops your edits)"), Label("Pretend to pull the trigger:").Pad(24), pull.Pad(0, -8, 0, -8)) };
     }
 }

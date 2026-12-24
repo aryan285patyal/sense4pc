@@ -21,13 +21,16 @@ internal static class ControllerPage
         if (s.State == FakeState.Loading)
             return Grid_("*", "Auto,*", top.At(0, 0), Loading("Loading GTA V…").Pad(40, 40, 40).At(0, 1));
 
-        var map = new Viewbox { Child = Map(s), Margin = new Thickness(24, 14), MaxWidth = 620 };
-        var side = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0), Child = s.Adding is { } draft ? Add(s, draft, window) : Links(s) };
-        var upper = Grid_("*,470", "*", map.At(0), side.At(1));
-        if (s.Link is not { } link)
-            return Grid_("*", "Auto,Auto,*", top.At(0, 0), Notices(s).At(0, 1), upper.At(0, 2));
-        var editor = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 16), Child = Editor(s, link) };
-        return Grid_("*", "Auto,Auto,*,Auto", top.At(0, 0), Notices(s).At(0, 1), upper.At(0, 2), editor.At(0, 3));
+        // Left: everything the game does. Right: what is picked, next to a small controller, over a wide editor.
+        var left = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = Links(s) };
+        var map = new Viewbox { Child = Map(s), Width = 320, Height = 204, VerticalAlignment = VerticalAlignment.Top };
+        Control about = s.Adding is { } draft ? Add(s, draft, window) : s.Link is { } picked ? About(s, picked)
+            : Text("Pick something on the left to change it, or a part of the controller to see only what it does.", 14, Dim);
+        if (about is TextBlock) about.VerticalAlignment = VerticalAlignment.Top;
+        var right = Grid_("*", "Auto,*", Grid_("*,Auto", "Auto", about.At(0), map.Pad(28).At(1)).At(0, 0));
+        if (s.Adding is null && s.Link is { } link)
+            right.Children.Add(Editor(s, link).Pad(0, 18, 0, 0).At(0, 1));
+        return Grid_("*", "Auto,Auto,*", top.At(0, 0), Notices(s).At(0, 1), Grid_("400,*", "*", left.At(0), right.Pad(26, 18, 24, 18).At(1)).At(0, 2));
     }
 
     private static Grid Top(Session s)
@@ -67,11 +70,12 @@ internal static class ControllerPage
         {
             var count = s.Links.Count(l => l.Effect.Parts.Contains(part));
             var on = s.Link?.Effect.Parts.Contains(part) ?? s.Part == part;
-            var text = new TextBlock { Text = $"{FakeEffect.PartName(part)}\n{(count == 0 ? "nothing" : count == 1 ? "1 Link" : $"{count} Links")}", FontSize = 12, TextAlignment = TextAlignment.Center, Foreground = on ? Back : Ink };
+            var text = new TextBlock { Text = $"{FakeEffect.PartName(part).Replace(" grip", "")}\n{count}", FontSize = 21, LineHeight = 24, FontWeight = FontWeight.Medium, TextAlignment = TextAlignment.Center, Foreground = on ? Back : Ink };
             // A panel inside the button carries the colours, so hover styling can't hide what is lit.
             var face = new Border { Background = on ? Accent : Line, CornerRadius = radius, BorderThickness = new Thickness(2), BorderBrush = s.Part == part ? Ink : Brushes.Transparent, Child = text };
             text.VerticalAlignment = VerticalAlignment.Center;
             var spot = new Button { Width = w, Height = h, Padding = new Thickness(0), Background = Brushes.Transparent, CornerRadius = radius, Content = face, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+            ToolTip.SetTip(spot, $"{FakeEffect.PartName(part)}: {(count == 1 ? "1 Link" : $"{count} Links")}");
             spot.Click += (_, _) => s.Pick(part);
             var timer = timers[part] = new DispatcherTimer();
             timer.Tick += (_, _) => { timer.Stop(); (face.Background, text.Foreground) = (on ? Accent : Line, on ? Back : Ink); };
@@ -85,8 +89,8 @@ internal static class ControllerPage
             };
             Put(spot, x, y);
         }
-        Spot(Part.L2, 104, 2, 92, 46, new CornerRadius(18, 18, 6, 6));
-        Spot(Part.R2, 324, 2, 92, 46, new CornerRadius(18, 18, 6, 6));
+        Spot(Part.L2, 104, 0, 92, 52, new CornerRadius(18, 18, 6, 6));
+        Spot(Part.R2, 324, 0, 92, 52, new CornerRadius(18, 18, 6, 6));
         Spot(Part.LeftGrip, 52, 200, 72, 92, new CornerRadius(30, 18, 34, 34));
         Spot(Part.RightGrip, 396, 200, 72, 92, new CornerRadius(18, 30, 34, 34));
         return canvas;
@@ -103,14 +107,36 @@ internal static class ControllerPage
         var head = Grid_("*,Auto", "Auto", Text(title, 18, weight: FontWeight.SemiBold).At(0), actions.At(1)).Pad(20, 14, 20, 8);
 
         var list = Column(0);
-        foreach (var link in s.Shown)
-            list.Children.Add(LinkRow(s, link));
-        if (list.Children.Count == 0)
-            list.Children.Add(Text(s.Links.Count == 0 ? "Nothing yet. Press Add to make something happen, like a boom when a shotgun is fired." : "Nothing happens here yet. Press Add to change that.", 14, Dim).Pad(20, 8, 20));
+        if (s.Links.Count == 0)
+            list.Children.Add(Text("Nothing yet. Press Add to make something happen, like a boom when a shotgun is fired.", 14, Dim).Pad(20, 8, 20));
+        else
+            foreach (var group in Enum.GetValues<Group>())
+                AddGroup(s, list, group);
 
         var test = Row(10, Button(s.Testing ? "Stop" : "Test with a Recording", () => { s.Testing = !s.Testing; s.Refresh(); }, enabled: s.Links.Count > 0 && (s.Connected || s.Testing)),
-            Text(s.Testing ? "Playing Yesterday, 21:40. The game is ignored." : s.Connected ? "Feel a recorded session without the game" : "Connect a controller to test", 12, Dim)).Pad(20, 10, 20, 10);
+            Text(s.Testing ? "Playing. The game is ignored." : s.Connected ? "Feel a session without the game" : "Connect a controller to test", 12, Dim)).Pad(20, 10, 20, 10);
         return Grid_("*", "Auto,*,Auto", head.At(0, 0), new ScrollViewer { Content = list }.At(0, 1), test.At(0, 2));
+    }
+
+    private static void AddGroup(Session s, StackPanel list, Group group)
+    {
+        var links = s.Shown.Where(l => l.Event.Group == group).ToList();
+        var closed = s.Collapsed.Contains(group);
+        var header = new Button
+        {
+            Background = Surface, CornerRadius = new CornerRadius(0), Padding = new Thickness(20, 7, 16, 7), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = Grid_("*,Auto,24", "Auto", Text(group.ToString(), 15, weight: FontWeight.SemiBold).At(0), Text($"{links.Count}", 13, Dim).At(1), Text(closed ? "+" : "−", 15, Dim).Pad(12).At(2)),
+        };
+        header.Click += (_, _) => { if (!s.Collapsed.Remove(group)) s.Collapsed.Add(group); s.Refresh(); };
+        list.Children.Add(header.Pad(0, 0, 0, 2));
+        if (closed) return;
+        if (links.Count == 0)
+            list.Children.Add(Text(s.Part is null ? "Nothing yet" : "Nothing here on this part", 13, Dim).Pad(20, 6, 0, 10));
+        foreach (var subject in links.GroupBy(l => l.Event.Subject))
+        {
+            if (subject.Key != "") list.Children.Add(Text(subject.Key, 13, Dim, FontWeight.Medium).Pad(20, 8, 0, 2));
+            foreach (var link in subject) list.Children.Add(LinkRow(s, link));
+        }
     }
 
     private static Button LinkRow(Session s, FakeLink link)
@@ -124,8 +150,8 @@ internal static class ControllerPage
         var bar = new Border { Width = 4, Background = on ? Accent : Brushes.Transparent };
         var row = new Button
         {
-            Background = on ? Line : Brushes.Transparent, CornerRadius = new CornerRadius(0), Padding = new Thickness(0, 7, 16, 7), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = Grid_("4,156,*,Auto", "Auto", bar.At(0), Text(link.Event.Name, 14).Pad(16).At(1), Column(0, name, summary).At(2), Text(e.Where, 12, Dim).Pad(8).At(3)),
+            Background = on ? Line : Brushes.Transparent, CornerRadius = new CornerRadius(0), Padding = new Thickness(0, 5, 16, 5), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = Grid_("4,122,*,Auto", "Auto", bar.At(0), Text(link.Event.Short, 14).Pad(16).At(1), Column(0, name, summary).At(2), Text(e.Where, 12, Dim).Pad(8).At(3)),
         };
         row.Click += (_, _) => s.Pick(on ? null : link);
         if (on) row.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => row.BringIntoView(), DispatcherPriority.Background);
@@ -144,13 +170,13 @@ internal static class ControllerPage
             var parts = Row(8);
             foreach (var p in Enum.GetValues<Part>()) parts.Children.Add(Button(FakeEffect.PartName(p), () => s.Pick(p)));
             steps.Children.Add(parts);
-            return steps.Pad(20, 14, 20);
+            return steps;
         }
         var haptic = part is Part.LeftGrip or Part.RightGrip;
         steps.Children.Add(Text($"On the {FakeEffect.PartName(part)}, when", 14, Dim));
         steps.Children.Add(Pick(Session.EventsFor(part), draft.Event, e => e.Name, e => { draft.Event = e; s.Refresh(); }, "Choose what happens in the game…"));
         if (draft.Event is null)
-            return steps.Pad(20, 14, 20);
+            return steps;
         steps.Children.Add(Text("play", 14, Dim));
         steps.Children.Add(Pick(s.Effects.Where(e => e.Editable && e.Parts.Contains(part)), null, e => $"{e.Name}  ({e.Where.ToLowerInvariant()})", s.Add, "One you already have…"));
         var make = Row(8, Button(haptic ? "New haptic" : "New trigger feel", () => s.Add(s.NewEffect(part)), primary: true));
@@ -162,59 +188,69 @@ internal static class ControllerPage
             }));
         steps.Children.Add(make);
         if (haptic) steps.Children.Add(Text("Sounds are WAV files. Up to 5 seconds plays; you choose which part.", 12, Dim));
-        return steps.Pad(20, 14, 20);
+        return steps;
     }
 
     // The editor
 
-    private static Grid Editor(Session s, FakeLink link)
+    private static StackPanel About(Session s, FakeLink link)
     {
         var e = link.Effect;
-        var used = s.Links.Count(l => l.Effect == e);
         if (!e.Editable)
-            return Grid_("*", "Auto", Column(6, Text(e.Name, 18, weight: FontWeight.SemiBold), Text("Runs for as long as the engine does and follows its speed. This kind can't be changed in the App yet.", 14, Dim)).At(0));
+            return Column(8, Text(e.Name, 19, weight: FontWeight.SemiBold), Text("Runs for as long as the engine does and follows its speed. This kind can't be changed in the App yet.", 14, Dim));
 
-        var name = new TextBox { Text = e.Name, FontSize = 17, BorderThickness = new Thickness(0, 0, 0, 1), Background = Brushes.Transparent, Padding = new Thickness(0, 3) };
+        var name = new TextBox { Text = e.Name, FontSize = 19, BorderThickness = new Thickness(0, 0, 0, 1), Background = Brushes.Transparent, Padding = new Thickness(0, 3) };
         name.TextChanged += (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text) && name.Text != e.Name) { e.Name = name.Text; s.Touch(); } };
-        var where = Row(6);
+        var choices = Row(6);
         if (e.IsHaptic)
         {
-            void Choice(string label, params Part[] parts) => where.Children.Add(Button(label, () => { if (!e.Parts.SetEquals(parts)) s.SetParts(link, parts); }, e.Parts.SetEquals(parts)));
+            void Choice(string label, params Part[] parts) => choices.Children.Add(Button(label, () => { if (!e.Parts.SetEquals(parts)) s.SetParts(link, parts); }, e.Parts.SetEquals(parts)));
             Choice("Both", Part.LeftGrip, Part.RightGrip); Choice("Left", Part.LeftGrip); Choice("Right", Part.RightGrip);
         }
         else
         {
-            void Choice(string label, Kind kind) => where.Children.Add(Button(label, () => s.Change(() => { e.Kind = kind; if (kind == Kind.WeaponClick) { e.Start = Math.Clamp(e.Start, 2, 7); e.End = Math.Clamp(e.End, e.Start + 1, 8); } }), e.Kind == kind));
-            Choice("Gun click", Kind.WeaponClick); Choice("Resistance", Kind.Resistance);
+            void Choice(string label, Kind kind) => choices.Children.Add(Button(label, () => s.Change(() => { e.Kind = kind; TriggerChart.SetStart(e, e.Start); }), e.Kind == kind));
+            Choice("Resistance", Kind.Resistance); Choice("Gun click", Kind.WeaponClick); Choice("Automatic", Kind.Automatic);
         }
-        var about = Column(9, name,
-            Grid_("48,*", "Auto", Text("When", 13, Dim).At(0), Pick(Session.Events.Where(x => x.IsState != e.IsHaptic), link.Event, x => x.Name, x => s.SetEvent(link, x)).At(1)),
-            Grid_("48,*", "Auto", Text(e.IsHaptic ? "Grips" : "Type", 13, Dim).At(0), where.At(1)));
+        var about = Column(10, name,
+            Grid_("52,*", "Auto", Text("When", 13, Dim).At(0), Pick(Session.Events.Where(x => x.IsState != e.IsHaptic), link.Event, x => x.Name, x => s.SetEvent(link, x)).At(1)),
+            Grid_("52,*", "Auto", Text(e.IsHaptic ? "Grips" : "Type", 13, Dim).At(0), choices.At(1)));
+        var used = s.Links.Count(l => l.Effect == e);
         if (used > 1)
-            about.Children.Add(Row(8, Text($"Used by {used} Links", 12, Dim), Button("Make separate", () => s.Separate(link))));
+            about.Children.Add(Row(10, Text($"Used by {used} Links", 13, Dim), Button("Make separate", () => s.Separate(link))));
+        return about;
+    }
 
+    private static Grid Editor(Session s, FakeLink link)
+    {
+        var e = link.Effect;
+        if (!e.Editable) return new Grid();
         Control chart;
         Action redraw;
         Action sync = () => { };
+        void Dragged() { sync(); s.Touch(); }
         if (e.IsHaptic)
         {
-            var wave = new Waveform(e, true, () => { sync(); s.Touch(); });
+            var wave = new Waveform(e, true, Dragged);
             (chart, redraw) = (wave, wave.FitSpan);
         }
         else
         {
-            var bars = new TriggerChart(e);
-            (chart, redraw) = (bars, bars.InvalidateVisual);
+            var bars = new TriggerChart(s, e, Dragged);
+            (chart, redraw) = (bars, bars.Update);
         }
-        chart.MinHeight = 200;
+        chart.MinHeight = 170;
+        chart.MaxHeight = 320;
         var sliders = Sliders(s, e, redraw, out sync);
-        var buttons = Row(8, Button("Feel it", () => s.Fired?.Invoke(e, null), primary: true, enabled: s.CanFeel(e)), Button("Remove Link", () => s.RemoveLink(link)), Button("Delete Effect", () => s.DeleteEffect(e)));
-        return Grid_("270,*,300", "*", about.At(0), chart.Pad(24, 0, 24).At(1), Grid_("*", "*,Auto", sliders.At(0, 0), buttons.Pad(0, 8).At(0, 1)).At(2));
+        var hint = !s.CanFeel(e) ? "" : e.IsHaptic ? "Plays the unsaved version" : $"Then pull {e.Where}. Uses the unsaved version";
+        var buttons = Grid_("Auto,*,Auto", "Auto", Button("Feel it", () => s.Fired?.Invoke(e, null), primary: true, enabled: s.CanFeel(e)).At(0), Text(hint, 12, Dim).Pad(12).At(1),
+            Row(8, Button("Remove Link", () => s.RemoveLink(link)), Button("Delete Effect", () => s.DeleteEffect(e))).At(2));
+        return Grid_("*", "*,Auto,Auto", chart.At(0, 0), sliders.Pad(0, 16, 0, 0).At(0, 1), buttons.Pad(0, 12, 0, 0).At(0, 2));
     }
 
-    private static StackPanel Sliders(Session s, FakeEffect e, Action redraw, out Action sync)
+    private static Control Sliders(Session s, FakeEffect e, Action redraw, out Action sync)
     {
-        var rows = Column(2);
+        var rows = new Avalonia.Controls.Primitives.UniformGrid { Columns = 2 };
         var updates = new List<Action>();
         var syncing = false;
         void SyncAll() { syncing = true; foreach (var update in updates) update(); syncing = false; }
@@ -224,7 +260,7 @@ internal static class ControllerPage
             var slider = new Slider { TickFrequency = 1, IsSnapToTickEnabled = true };
             updates.Add(() => { (slider.Minimum, slider.Maximum) = range(); slider.Value = get(); text.Text = show(get()); });
             slider.ValueChanged += (_, a) => { if (syncing) return; set(a.NewValue); SyncAll(); redraw(); s.Touch(); };
-            rows.Children.Add(Grid_("82,*,60", "Auto", Text(label, 13, Dim).At(0), slider.Pad(0, -8, 10, -8).At(1), text.At(2)));
+            rows.Children.Add(Grid_("118,*,62", "Auto", Text(label, 13, Dim).At(0), slider.Pad(0, -8, 10, -8).At(1), text.At(2)).Pad(0, 0, 18, 0));
         }
         static string Time(double ms) => ms >= 1000 ? $"{ms / 1000:0.00} s" : $"{ms:0} ms";
 
@@ -239,10 +275,14 @@ internal static class ControllerPage
         }
         else
         {
-            var click = e.Kind == Kind.WeaponClick;
-            Add("Strength", () => (1, 8), () => e.Strength, v => e.Strength = (int)v, v => $"{v:0} of 8");
-            Add("Starts at", () => click ? (2, 7) : (0, 9), () => e.Start, v => { e.Start = (int)v; if (click) e.End = Math.Max(e.End, e.Start + 1); }, v => $"zone {v:0}");
-            if (click) Add("Gives way", () => (e.Start + 1, 8), () => e.End, v => e.End = (int)v, v => $"zone {v:0}");
+            (double, double) Doubles((int Min, int Max) range) => range;
+            var auto = e.Kind == Kind.Automatic;
+            Add(e.Kind == Kind.Resistance ? "Strength" : "Hard point", () => (1, 8), () => e.Strength, v => e.Strength = (int)v, v => $"{v:0} of 8");
+            if (auto) Add("Ticks", () => (1, 8), () => e.TickStrength, v => e.TickStrength = (int)v, v => $"{v:0} of 8");
+            Add(e.Kind == Kind.Resistance ? "Starts at" : "Hard point starts", () => Doubles(TriggerChart.StartRange(e)), () => e.Start, v => TriggerChart.SetStart(e, v), v => $"{v * 10:0}%");
+            if (e.Kind != Kind.Resistance) Add(auto ? "Ticks start" : "Gives way at", () => Doubles(TriggerChart.EndRange(e)), () => e.End, v => TriggerChart.SetEnd(e, v), v => $"{v * 10:0}%");
+            // Steps of 60: the controller ticks a whole number of times a second.
+            if (auto) Add("Fire rate", () => (5, 20), () => e.RoundsPerMinute / 60.0, v => e.RoundsPerMinute = (int)v * 60, v => $"{v * 60:0}/min");
         }
         SyncAll();
         sync = SyncAll;

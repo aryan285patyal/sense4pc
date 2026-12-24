@@ -199,23 +199,3 @@ internal sealed class Waveform : Control
     private static void Label(DrawingContext g, string text, double x, double y, IBrush brush) =>
         g.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Inter"), 12, brush), new Point(x, y));
 }
-
-/// <summary>PROTOTYPE. A Trigger Effect as bars: how hard the trigger pushes back in each of its 10 zones.</summary>
-internal sealed class TriggerChart(FakeEffect e) : Control
-{
-    public override void Render(DrawingContext g)
-    {
-        var (w, h) = (Bounds.Width, Bounds.Height);
-        g.FillRectangle(Surface, new Rect(0, 0, w, h), 6);
-        for (var zone = 0; zone < 10; zone++)
-        {
-            var on = zone >= e.Start && (e.Kind == Kind.Resistance || zone < e.End);
-            var bar = on ? (h - 40) * e.Strength / 8 : 3;
-            g.FillRectangle(on ? Accent : Line, new Rect(8 + (w - 16) * zone / 10 + 3, h - 24 - bar, (w - 16) / 10 - 6, bar), 3);
-        }
-        void Label(string text, double x) => g.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Inter"), 12, Dim), new Point(x, h - 19));
-        Label("Released", 12);
-        Label("Fully pulled", w - 76);
-        if (e.Kind == Kind.WeaponClick) Label("gives way", 8 + (w - 16) * e.End / 10 + 4);
-    }
-}

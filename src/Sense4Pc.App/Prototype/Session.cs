@@ -6,7 +6,9 @@ internal enum FakeState { Ready, BuiltInProfile, SeveralGames, SetupProblem, Emp
 
 internal enum Page { Games, Controller, Diagnostics }
 
-internal enum Kind { Pulse, Sound, Resistance, WeaponClick, Continuous }
+internal enum Kind { Pulse, Sound, Resistance, WeaponClick, Automatic, Continuous }
+
+internal enum Group { Weapons, Vehicles, Other }
 
 internal enum Part { L2, R2, LeftGrip, RightGrip }
 
@@ -34,6 +36,10 @@ internal sealed class FakeEffect
     public int End { get; set; } = 6;
     public int Strength { get; set; } = 5;
 
+    // Automatic: the hard point runs from Start to End, and ticks from End on.
+    public int TickStrength { get; set; } = 8;
+    public int RoundsPerMinute { get; set; } = 600;
+
     public bool IsHaptic => Kind is Kind.Pulse or Kind.Sound or Kind.Continuous;
     public bool Editable => Kind != Kind.Continuous;
     public string Summary => Kind switch
@@ -42,6 +48,7 @@ internal sealed class FakeEffect
         Kind.Sound => $"{Sound!.File}, {DurationMs / 1000:0.0} s",
         Kind.Resistance => $"Resistance, strength {Strength} of 8",
         Kind.WeaponClick => $"Gun click, strength {Strength} of 8",
+        Kind.Automatic => $"Automatic, {RoundsPerMinute} rounds a minute",
         _ => "Follows engine speed",
     };
 
@@ -52,12 +59,17 @@ internal sealed class FakeEffect
     public FakeEffect Copy(string? name = null) => new()
     {
         Name = name ?? Name, Kind = Kind, Parts = [.. Parts], Hertz = Hertz, Amplitude = Amplitude, AttackMs = AttackMs, ReleaseMs = ReleaseMs,
-        DurationMs = DurationMs, StartMs = StartMs, Sound = Sound, Start = Start, End = End, Strength = Strength,
+        DurationMs = DurationMs, StartMs = StartMs, Sound = Sound, Start = Start, End = End, Strength = Strength, TickStrength = TickStrength, RoundsPerMinute = RoundsPerMinute,
     };
 }
 
 /// <summary>A Game Event as the user sees it. States last and hold Trigger Effects; Moments play Haptic Effects.</summary>
-internal sealed record FakeEvent(string Name, bool IsState);
+internal sealed record FakeEvent(string Name, bool IsState, Group Group = Group.Weapons)
+{
+    /// <summary>The weapon a Weapons event is about, and what happens to it: "Rifle", "Equipped".</summary>
+    public string Subject => Group == Group.Weapons ? Name.Split(' ')[0] : "";
+    public string Short => Group == Group.Weapons ? char.ToUpperInvariant(Name.Split(' ')[1][0]) + Name.Split(' ')[1][1..] : Name;
+}
 
 internal sealed class FakeLink { public required FakeEvent Event { get; set; } public required FakeEffect Effect { get; set; } }
 
@@ -70,11 +82,12 @@ internal sealed class Draft { public Part? Part; public FakeEvent? Event; }
 
 internal sealed class Session
 {
-    public static readonly FakeEvent Engine = new("Engine running", true);
+    public static readonly FakeEvent Engine = new("Engine running", true, Group.Vehicles);
     public static readonly FakeEvent[] Events =
     [
-        new("Pistol equipped", true), new("Rifle equipped", true), new("Shotgun equipped", true), new("Melee equipped", true),
-        new("Pistol fired", false), new("Rifle fired", false), new("Shotgun fired", false),
+        new("Pistol equipped", true), new("Rifle equipped", true), new("Shotgun equipped", true), new("Melee equipped", true), new("Heavy equipped", true),
+        new("Pistol fired", false), new("Rifle fired", false), new("Shotgun fired", false), new("Heavy fired", false),
+        new("In a vehicle", true, Group.Vehicles), new("On foot", true, Group.Other),
     ];
 
     private (List<FakeEffect> Effects, List<FakeLink> Links) _saved;
@@ -104,6 +117,12 @@ internal sealed class Session
     public string? SaveError { get; private set; }
     public string? Message { get; set; }
     public bool Testing { get; set; }
+    public HashSet<Group> Collapsed { get; } = [];
+
+    /// <summary>How far the triggers are pulled, 0 to 1. Faked by the slider in the yellow bar.</summary>
+    public double Pull { get; private set; }
+    public Action? Pulled { get; set; }
+    public void SetPull(double pull) { Pull = pull; Pulled?.Invoke(); }
     public bool Recording { get; set; }
     public bool ExclusiveHaptics { get; set; }
     public double HapticStrength { get; set; } = 100;
@@ -305,18 +324,18 @@ internal sealed class Session
     private void LoadBuiltIn()
     {
         FakeEffect pistolClick = new() { Name = "Pistol click", Kind = Kind.WeaponClick, Parts = [Prototype.Part.R2], Start = 4, End = 6, Strength = 6 },
-            rifleWeight = new() { Name = "Rifle weight", Kind = Kind.Resistance, Parts = [Prototype.Part.R2], Start = 3, Strength = 4 },
+            rifleAuto = new() { Name = "Rifle trigger", Kind = Kind.Automatic, Parts = [Prototype.Part.R2], Start = 3, End = 6, Strength = 8 },
             shotgunWeight = new() { Name = "Shotgun weight", Kind = Kind.Resistance, Parts = [Prototype.Part.R2], Start = 2, Strength = 7 },
             aim = new() { Name = "Aim weight", Kind = Kind.Resistance, Parts = [Prototype.Part.L2], Start = 5, Strength = 2 },
             pistolCrack = new() { Name = "Pistol crack", Hertz = 160, DurationMs = 60 },
             rifleTick = new() { Name = "Rifle tick", Hertz = 130, Amplitude = .9, ReleaseMs = 30, DurationMs = 50, Parts = [Prototype.Part.RightGrip] },
             boom = new() { Name = "Shotgun boom", Kind = Kind.Sound, Sound = Sounds.Boom(), Amplitude = .9, AttackMs = 0, StartMs = 120, DurationMs = 1300, ReleaseMs = 500 },
             engine = new() { Name = "Engine rumble", Kind = Kind.Continuous };
-        Effects = [pistolClick, rifleWeight, shotgunWeight, aim, pistolCrack, rifleTick, boom, engine];
+        Effects = [pistolClick, rifleAuto, shotgunWeight, aim, pistolCrack, rifleTick, boom, engine];
         FakeEvent On(string name) => Events.Single(e => e.Name == name);
         Links =
         [
-            new() { Event = On("Pistol equipped"), Effect = pistolClick }, new() { Event = On("Rifle equipped"), Effect = rifleWeight },
+            new() { Event = On("Pistol equipped"), Effect = pistolClick }, new() { Event = On("Rifle equipped"), Effect = rifleAuto },
             new() { Event = On("Shotgun equipped"), Effect = shotgunWeight }, new() { Event = On("Rifle equipped"), Effect = aim },
             new() { Event = On("Shotgun equipped"), Effect = aim }, new() { Event = On("Pistol fired"), Effect = pistolCrack },
             new() { Event = On("Rifle fired"), Effect = rifleTick }, new() { Event = On("Shotgun fired"), Effect = boom },

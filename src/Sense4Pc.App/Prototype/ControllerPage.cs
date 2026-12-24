@@ -70,7 +70,7 @@ internal static class ControllerPage
         {
             var count = s.Links.Count(l => l.Effect.Parts.Contains(part));
             var on = s.Link?.Effect.Parts.Contains(part) ?? s.Part == part;
-            var text = new TextBlock { Text = $"{FakeEffect.PartName(part).Replace(" grip", "")}\n{count}", FontSize = 21, LineHeight = 24, FontWeight = FontWeight.Medium, TextAlignment = TextAlignment.Center, Foreground = on ? Back : Ink };
+            var text = new TextBlock { Text = part is Part.L2 or Part.R2 ? $"{part}: {count}" : $"{FakeEffect.PartName(part).Replace(" grip", "")}\n{count}", FontSize = 21, LineHeight = 24, FontWeight = FontWeight.Medium, TextAlignment = TextAlignment.Center, Foreground = on ? Back : Ink };
             // A panel inside the button carries the colours, so hover styling can't hide what is lit.
             var face = new Border { Background = on ? Accent : Line, CornerRadius = radius, BorderThickness = new Thickness(2), BorderBrush = s.Part == part ? Ink : Brushes.Transparent, Child = text };
             text.VerticalAlignment = VerticalAlignment.Center;

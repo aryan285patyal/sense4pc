@@ -15,7 +15,7 @@
       "amplitude": { "from": "rpm", "in": [0, 1], "out": [0.15, 0.5] }
     }
   },
-  "rules": [
+  "links": [
     { "on": "equippedWeapon", "when": { "weaponClass": "pistol" }, "rightTrigger": "pistol-trigger" },
     { "on": "equippedWeapon", "when": { "weaponClass": "rifle" }, "rightTrigger": "rifle-trigger" },
     { "on": "equippedWeapon", "when": { "weaponClass": "shotgun" }, "rightTrigger": "shotgun-trigger" },

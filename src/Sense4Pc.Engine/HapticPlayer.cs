@@ -24,9 +24,11 @@ internal sealed class HapticPlayer(TimeProvider time)
     private long _lastActive;
     private HapticEffect.Continuous? _continuous;
     private long _lastState;
-    private double _phase, _frequency, _amplitude;
+    private double _phase, _frequency;
+    /// <summary>The continuous Effect's current amplitude in each Grip.</summary>
+    private double _left, _right;
 
-    /// <summary>Plays a pulse or a clip from its start.</summary>
+    /// <summary>Plays a pulse or a Sound from its start.</summary>
     public void Play(HapticEffect effect)
     {
         lock (_lock)
@@ -53,9 +55,9 @@ internal sealed class HapticPlayer(TimeProvider time)
             for (var i = 0; i < samples.Length; i += 2)
             {
                 var (left, right) = NextOnce();
-                var under = NextContinuous();
-                samples[i] = (float)Math.Clamp(left + under, -1, 1);
-                samples[i + 1] = (float)Math.Clamp(right + under, -1, 1);
+                var (underLeft, underRight) = NextContinuous();
+                samples[i] = (float)Math.Clamp(left + underLeft, -1, 1);
+                samples[i + 1] = (float)Math.Clamp(right + underRight, -1, 1);
             }
         }
     }
@@ -67,28 +69,41 @@ internal sealed class HapticPlayer(TimeProvider time)
         {
             case HapticEffect.Pulse pulse when (double)position / IHapticOutput.SampleRate is var seconds && seconds < pulse.Duration.TotalSeconds:
                 var sample = SampleAt(pulse, seconds);
-                return (sample, sample);
-            case HapticEffect.Clip clip when 2 * position + 1 < clip.Samples.Length:
-                return (clip.Volume * clip.Samples[2 * position], clip.Volume * clip.Samples[2 * position + 1]);
+                return In(pulse.Grips, sample, sample);
+            case HapticEffect.Sound sound when 2 * position + 1 < sound.Samples.Length:
+                return In(sound.Grips, sound.Volume * sound.Samples[2 * position], sound.Volume * sound.Samples[2 * position + 1]);
             default:
                 _once = null;
                 return (0, 0);
         }
     }
 
-    private double NextContinuous()
+    private (double Left, double Right) NextContinuous()
     {
-        var target = _once is null && _continuous is not null ? _continuous.Amplitude : 0;
+        var amplitude = _once is null && _continuous is not null ? _continuous.Amplitude : 0;
+        var (left, right) = In(_continuous?.Grips ?? Grips.Both, amplitude, amplitude);
+        var isSilent = _left == 0 && _right == 0;
         if (_continuous is not null)
-            _frequency = _amplitude == 0 ? _continuous.Frequency : _frequency + Glide * (_continuous.Frequency - _frequency);
-        _amplitude += Glide * (target - _amplitude);
-        if (target == 0 && _amplitude < 0.0001)
-            _amplitude = _phase = 0;
-        if (_amplitude == 0)
-            return 0;
+            _frequency = isSilent ? _continuous.Frequency : _frequency + Glide * (_continuous.Frequency - _frequency);
+        (_left, _right) = (GlideTo(left, _left), GlideTo(right, _right));
+        if (_left == 0 && _right == 0)
+        {
+            _phase = 0;
+            return (0, 0);
+        }
         _phase = (_phase + _frequency / IHapticOutput.SampleRate) % 1;
-        return _amplitude * Math.Sin(2 * Math.PI * _phase);
+        var wave = Math.Sin(2 * Math.PI * _phase);
+        return (_left * wave, _right * wave);
     }
+
+    private static double GlideTo(double target, double current)
+    {
+        var next = current + Glide * (target - current);
+        return target == 0 && next < 0.0001 ? 0 : next;
+    }
+
+    private static (double Left, double Right) In(Grips grips, double left, double right) =>
+        (grips.HasFlag(Grips.Left) ? left : 0, grips.HasFlag(Grips.Right) ? right : 0);
 
     private static double SampleAt(HapticEffect.Pulse effect, double seconds)
     {

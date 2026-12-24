@@ -26,18 +26,16 @@ For a Linux PC gamer with a DualSense who has never seen a Profile file.
 
 ## Data and actions the backend doesn't provide
 
-Compared with `main` and the unmerged branch `issue-5-profiles` (read on 2026-12-23):
+Compared with `main` at d74339f, which has Profiles, Links, Sounds and Grips:
 
-1. **Read and save a Profile's contents through code:** Effects, Links, names. That branch only lets the UI edit the JSON file.
+1. **Read and save a Profile's contents through code:** Effects, Links, names. Today the UI can only edit the JSON file.
 2. **"Feel it":** play one unsaved Effect now.
-3. **Which Grips a Haptic Effect plays in.** There, a pulse always plays in both, and a rule has one `haptic` output.
-4. **Two Haptic Effects for one Game Event,** one per Grip. There, the first matching rule wins, and one haptic plays at a time.
-5. **Start, length and fades for a Sound.** A `clip` there has only `file` and `volume`, and refuses files over 10 seconds.
+3. **Mixing a stereo Sound to one** when it plays in a single Grip. Today only that side of the file plays.
+4. **Two Haptic Effects for one Game Event,** one per Grip. Today the first matching Link wins, a Link has one `haptic`, and one haptic plays at a time.
+5. **Start, length and fades for a Sound.** A `sound` has only `file` and `volume`, and files over 10 seconds are refused.
 6. **Add a Sound:** copy a file into the Profile's folder, and read its shape for the waveform.
 7. **Which Link was just set off,** to light up parts.
 8. **List of supported games,** with display name and when each was last changed.
 9. **Setup problems** (Steam Input off, game vibration on): #9.
 10. **Friendly names for Game Events** ("Shotgun fired"), and whether each is a State or a Moment.
 11. **Overall haptic and trigger strength** settings.
-
-Wording: that branch calls them "rules" and "clips"; the glossary now says Link and Sound.

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Script Hook V .NET runs scripts on .NET Framework 4.8. -->
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile-time only: the player installs Script Hook V .NET Enhanced, which supplies this DLL. -->
+    <PackageReference Include="ScriptHookVDotNet3" Version="3.6.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <ProjectReference Include="../Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
+  </ItemGroup>
+</Project>

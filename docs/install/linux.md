@@ -40,6 +40,8 @@ dotnet test                              # the test suite; no controller needed
 dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49650
 ```
 
+For GTA V, also install its Game Adapter: [gta-v-linux.md](gta-v-linux.md).
+
 ## Changing how a game feels
 
 Press **Customize** in the App, then edit `~/.config/sense-4-pc/profiles/gta-v-enhanced.json`. See [profiles.md](../profiles.md).

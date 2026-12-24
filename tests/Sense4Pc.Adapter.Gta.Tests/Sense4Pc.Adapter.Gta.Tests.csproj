@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
+    <!-- The adapter is a .NET Framework library, which these tests can't reference, so they compile everything in it
+         that doesn't touch the game. -->
+    <Compile Include="../../src/Sense4Pc.Adapter.Gta/*.cs" Exclude="../../src/Sense4Pc.Adapter.Gta/GtaScript.cs" LinkBase="Adapter" />
+  </ItemGroup>
+</Project>

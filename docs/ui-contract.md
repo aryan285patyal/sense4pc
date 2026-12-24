@@ -91,6 +91,8 @@ cause is fixed. It is separate from `IController`: triggers can work while hapti
 
 States repeat many times a second even when nothing changes, so don't add a row or animate for every one. Redrawing
 that often also makes garbage collector pauses that break up the haptics.
+`new RepeatFilter(TimeProvider.System).IsNews(gameEvent)` is `false` for such a repeat. Call it from one thread, once
+for every Game Event.
 There is no timestamp on a Game Event; the UI stamps it on arrival.
 
 ### Game Event types
@@ -164,6 +166,7 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>` (`VehicleTelemetry` at most once a second), `■ replay finished`, `■ replay stopped`.
+Repeated States are left out.
 
 ## Profiles: `ProfileStore` (on main)
 

@@ -10,13 +10,15 @@ namespace Sense4Pc.App;
 
 /// <summary>
 /// The tray App: wires the UDP receiver to the Engine and the Engine to the controller, and shows
-/// connection status and a live log of incoming Game Events.
+/// connection status, a live log of incoming Game Events, and the Recording controls.
 /// </summary>
 internal sealed class App : Application
 {
     private IController? _controller;
+    private IHapticOutput? _haptics;
     private GameEventReceiver? _receiver;
     private MainWindow? _window;
+    private RecordingSession? _session;
 
     public override void Initialize()
     {
@@ -30,8 +32,12 @@ internal sealed class App : Application
             return;
 
         _controller = Composition.CreateController();
-        var engine = new EffectEngine(_controller);
+        _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
+        SetUpHaptics(_haptics, _window);
+        var engine = new EffectEngine(_controller, _haptics);
+        _session = new RecordingSession(engine, _window.Log);
+        _window.ConnectRecordingButtons(_session);
         _controller.StatusChanged += _window.ShowStatus;
         _window.ShowStatus(_controller.Status);
 
@@ -41,7 +47,7 @@ internal sealed class App : Application
             _receiver.Received += gameEvent =>
             {
                 _window.Log($"← {Describe(gameEvent)}");
-                engine.Handle(gameEvent);
+                _session.Receive(gameEvent);
             };
             _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");
             _receiver.HandlerFailed += ex => _window.Log($"✗ error handling Game Event: {ex.Message}");
@@ -56,6 +62,37 @@ internal sealed class App : Application
         _window.Show();
         desktop.ShutdownRequested += (_, _) => Shutdown();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void SetUpHaptics(IHapticOutput haptics, MainWindow window)
+    {
+        var settings = new Settings();
+        try
+        {
+            settings = Settings.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            window.Log($"✗ can't read settings, using defaults: {ex.Message}");
+        }
+
+        haptics.StatusChanged += window.ShowHapticsStatus;
+        window.ShowHapticsStatus(haptics.Status);
+        haptics.Exclusive = settings.ExclusiveHaptics;
+        window.ExclusiveHaptics = settings.ExclusiveHaptics;
+        window.ExclusiveHapticsChanged += exclusive =>
+        {
+            haptics.Exclusive = exclusive;
+            settings = settings with { ExclusiveHaptics = exclusive };
+            try
+            {
+                settings.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                window.Log($"✗ can't save settings: {ex.Message}");
+            }
+        };
     }
 
     private void SetUpTray(IClassicDesktopStyleApplicationLifetime desktop)
@@ -79,9 +116,11 @@ internal sealed class App : Application
     private void Shutdown()
     {
         _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        _session?.Dispose();
+        (_haptics as IDisposable)?.Dispose();
         (_controller as IDisposable)?.Dispose();
     }
 
-    private static string Describe(GameEvent gameEvent) =>
+    internal static string Describe(GameEvent gameEvent) =>
         System.Text.Encoding.UTF8.GetString(GameEventCodec.Encode(gameEvent));
 }

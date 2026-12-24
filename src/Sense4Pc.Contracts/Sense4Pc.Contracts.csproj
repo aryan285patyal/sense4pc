@@ -1,2 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- .NET Standard 2.0 is for Game Adapters that run inside a game on .NET Framework. It can only encode, so
+         that an adapter ships without System.Text.Json and its dependencies, which could clash with the ones mods bring. -->
+    <TargetFramework />
+    <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
+  </PropertyGroup>
 </Project>

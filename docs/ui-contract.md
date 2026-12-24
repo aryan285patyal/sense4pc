@@ -8,8 +8,7 @@ Build the UI against this file. If the UI needs something that isn't here, add i
 [Not provided](#not-provided) instead of inventing a member. A backend change that alters anything
 here updates this file in the same commit.
 
-Each section says where the code is: **on main**, or **PR #13** (written, not merged yet; may still change
-in review).
+Each section says where the code is: **on main**, or the pull request it is waiting in.
 
 ## Rules for every member
 
@@ -48,6 +47,38 @@ once its cause is fixed.
 
 `IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
 
+## Haptics: `IHapticOutput` (on main)
+
+Created by `Composition.CreateHapticOutput()`, which throws `PlatformNotSupportedException` on anything but Linux.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Status` | `string` | Sentence describing the haptic output. Always set. |
+| `StatusChanged` | `event Action<string>` | `Status` changed. |
+| `Exclusive` | `bool`, settable | Takes the controller's audio device for sense-4-pc alone: lower latency, but its speaker and headset jack go silent. Can be set at any time; the switch takes up to a few seconds. |
+
+The output reopens by itself about every half second until it works, so every case below recovers once its
+cause is fixed. It is separate from `IController`: triggers can work while haptics don't, and the other way round.
+
+| Case | `Status` |
+|---|---|
+| Starting up | `Looking for a USB DualSense…` |
+| Working, shared | `Haptics on (shared, PipeWire)` |
+| Working, exclusive | `Haptics on (exclusive, ALSA)` |
+| None plugged in | `No USB DualSense audio device found.` |
+| Exclusive, but the device is in use | `Haptics unavailable: another program is using the controller's audio. Waiting for it to be free…` |
+| The audio profile changed, e.g. headphones plugged in | `Haptics unavailable: the controller's audio profile changed. Reconnecting…` |
+| The device didn't start | `Haptics unavailable: the controller's audio device didn't start. Trying again…` |
+| Any other failure, e.g. PipeWire not running | `Haptics unavailable: <OS or PipeWire error>` |
+
+`IHapticOutput` also has `Start`. That is the Engine's; the UI doesn't call it.
+
+### Saved setting: `Settings`
+
+`Settings.Load()` returns the saved settings, or the defaults if there is no file. `Save()` writes them to
+`~/.config/sense-4-pc/settings.json`. The only field is `ExclusiveHaptics` (`bool`, default `false`). `Load` can throw
+`IOException`, `UnauthorizedAccessException` or `JsonException`; `Save` can throw the first two.
+
 ## Live Game Events: `GameEventReceiver` (on main)
 
 | Member | Type | Meaning |
@@ -65,7 +96,10 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 
 | Type | Kind | Fields |
 |---|---|---|
-| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun` |
+| `EquippedWeapon` | State | `WeaponClass`: `None`, `Melee`, `Pistol`, `Rifle`, `Shotgun`, `Heavy` |
+| `WeaponFired` | Moment | `WeaponClass`, as above. One per shot. |
+| `PlayerOnFoot` | State | None. Replaces `PlayerInVehicle`. |
+| `PlayerInVehicle` | State | None. Replaces `PlayerOnFoot`. Driver or passenger. |
 
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
@@ -86,7 +120,7 @@ unknown one generically instead of failing.
 
 A few less likely decoder failures also arrive through `Rejected` with their own text.
 
-## Recordings: `RecordingSession` (PR #13)
+## Recordings: `RecordingSession` (on main)
 
 Call these from the UI thread.
 
@@ -142,8 +176,8 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Controller battery, model name, or Bluetooth | none |
 | List, rename or delete Recordings; the UI can only read the files in `Folder` | none |
 | Path of the Recording being made, or replay progress, other than from the log text | none |
-| Haptic Effects and the audio output setting | #3 |
+| Which haptic Effect is playing | none |
 | Profiles: list, active one, Customize, validation errors | #5 |
-| Other Game Events: on foot / in vehicle, weapon fired, damage, vehicle telemetry | #7, #8, #10 |
+| Other Game Events: damage, vehicle telemetry | #8, #10 |
 | Steam Input setup warnings | #9 |
 | Editing trigger Effects | #11 |

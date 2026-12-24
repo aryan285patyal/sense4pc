@@ -1,10 +1,11 @@
-using System.Text;
+#if NET
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+#endif
 
 namespace Sense4Pc.Contracts;
 
+#if NET
 /// <summary>Outcome of decoding one packet: a Game Event, or the reason it was rejected.</summary>
 public sealed record DecodeResult
 {
@@ -17,12 +18,14 @@ public sealed record DecodeResult
     public static DecodeResult Success(GameEvent gameEvent) => new(gameEvent, null);
     public static DecodeResult Failure(string error) => new(null, error);
 }
+#endif
 
 /// <summary>
 /// Converts Game Events to and from their wire form: a flat JSON object carrying
 /// <c>schemaVersion</c> and a <c>type</c> discriminator next to the event's own fields (ADR 0004).
 /// </summary>
-public static class GameEventCodec
+/// <remarks>Decoding needs System.Text.Json, so only the .NET build has it. Game Adapters only encode.</remarks>
+public static partial class GameEventCodec
 {
     /// <summary>The only wire schema version this build understands.</summary>
     public const int SchemaVersion = 1;
@@ -30,20 +33,26 @@ public static class GameEventCodec
     /// <summary>Localhost UDP port the App listens on for Game Events.</summary>
     public const int DefaultPort = 49650;
 
+#if NET
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
         RespectRequiredConstructorParameters = true,
     };
+#endif
 
     private static readonly Dictionary<string, Type> TypesByName = new()
     {
         ["equippedWeapon"] = typeof(EquippedWeapon),
+        ["weaponFired"] = typeof(WeaponFired),
+        ["playerOnFoot"] = typeof(PlayerOnFoot),
+        ["playerInVehicle"] = typeof(PlayerInVehicle),
     };
 
     private static readonly Dictionary<Type, string> NamesByType =
         TypesByName.ToDictionary(pair => pair.Value, pair => pair.Key);
 
+#if NET
     public static DecodeResult Decode(ReadOnlySpan<byte> packet)
     {
         JsonDocument document;
@@ -87,24 +96,5 @@ public static class GameEventCodec
             }
         }
     }
-
-    public static byte[] Encode(GameEvent gameEvent)
-    {
-        var type = gameEvent.GetType();
-        if (!NamesByType.TryGetValue(type, out var typeName))
-            throw new ArgumentException($"{type.Name} is not a registered Game Event type.", nameof(gameEvent));
-
-        var fields = JsonSerializer.SerializeToNode(gameEvent, type, Options)!.AsObject();
-        var wire = new JsonObject
-        {
-            ["schemaVersion"] = SchemaVersion,
-            ["type"] = typeName,
-        };
-        foreach (var (name, value) in fields.ToList())
-        {
-            fields.Remove(name);
-            wire[name] = value;
-        }
-        return Encoding.UTF8.GetBytes(wire.ToJsonString());
-    }
+#endif
 }

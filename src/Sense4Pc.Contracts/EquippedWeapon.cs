@@ -8,6 +8,9 @@ public enum WeaponClass
     Pistol,
     Rifle,
     Shotgun,
+
+    /// <summary>Launchers, miniguns and the like.</summary>
+    Heavy,
 }
 
 /// <summary>State: the weapon the player is holding right now.</summary>

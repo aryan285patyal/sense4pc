@@ -36,7 +36,7 @@ Several agents work on this repo at the same time, one ticket each.
 
 .NET 10 (`global.json` opts into the Microsoft.Testing.Platform runner). `dotnet test` runs everything; no controller needed.
 
-- `src/Sense4Pc.Contracts` — Game Event records and the JSON wire codec. Depends on nothing.
+- `src/Sense4Pc.Contracts` — Game Event records and the JSON wire codec. Depends on nothing. Its .NET Standard 2.0 build, for Game Adapters inside a game, only encodes.
 - `src/Sense4Pc.Device` — `IController`, `IHapticOutput`, trigger and haptic Effects, DualSense report bytes. OS-independent.
 - `src/Sense4Pc.Device.Linux` — hidraw `IController`, PipeWire/ALSA `IHapticOutput`; the only shipped Linux code that touches the controller.
 - `src/Sense4Pc.Engine` — `EffectEngine` (Game Event → Effect), the UDP `GameEventReceiver`, and Recordings (capture and replay). No hardware code.

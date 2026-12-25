@@ -31,6 +31,10 @@ _Avoid_: feedback, vibration, rumble, feel
 **Trigger Effect**:
 An Effect that sets how one trigger (L2 or R2) pushes back over its travel.
 
+**Automatic**:
+A Trigger Effect for automatic weapons. The trigger moves freely up to a hard point, then ticks at the weapon's fire rate for as long as it is held past it.
+_Avoid_: machine, full auto, kick
+
 **Haptic Effect**:
 An Effect that plays a waveform in the left Grip, the right Grip or both. The waveform is either described by a few values or taken from a Sound.
 

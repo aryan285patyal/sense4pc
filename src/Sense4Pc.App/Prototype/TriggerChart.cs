@@ -15,6 +15,7 @@ namespace Sense4Pc.App.Prototype;
 internal sealed class TriggerChart : Control
 {
     public static readonly IBrush Ticks = Brush.Parse("#C9A0FF");
+    private static readonly IBrush Marker = Brush.Parse("#FFC857");
     private const double Top = 34, Bottom = 26, Side = 10;
     private readonly FakeEffect _e;
     private readonly Session _s;
@@ -124,12 +125,23 @@ internal sealed class TriggerChart : Control
 
         Label(g, "Released", Side + 2, h - 20, Dim);
         Label(g, "Fully pulled", w - Side - 68, h - 20, Dim);
-        if (_s.Pull > 0)
-        {
-            var x = X(_s.Pull * 10) + (_beat ? -4 : 0);
-            g.DrawLine(new Pen(Ink, 2), new Point(x, Top - 6), new Point(x, h - Bottom));
-            g.DrawEllipse(Ink, null, new Point(x, h - Bottom), 6, 6);
-        }
+        if (_s.Connected) Position(g);
+    }
+
+    /// <summary>Where the trigger is right now, always shown: a line through the bars, named by the zone it is in.</summary>
+    private void Position(DrawingContext g)
+    {
+        var travel = _s.Pull * 10;
+        var past = HasEnd && travel > _e.End;
+        var where = _s.Pull <= 0 ? "Released" : travel <= _e.Start ? "Free" : !past ? "Hard point" : _e.Kind == Kind.Automatic ? "Ticking" : "Past the click";
+        var x = X(travel) + (_beat ? -4 : 0);
+        var foot = Bounds.Height - Bottom;
+        g.DrawLine(new Pen(Marker, 3), new Point(x, Top), new Point(x, foot));
+        g.DrawEllipse(Marker, new Pen(Back, 2), new Point(x, foot), 8, 8);
+        var label = Format($"{_e.Where}: {where}, {_s.Pull:0%}", Back);
+        var left = Math.Clamp(x - label.Width / 2 - 8, 2, Bounds.Width - label.Width - 18);
+        g.FillRectangle(Marker, new Rect(left, Top + 6, label.Width + 16, 22), 6);
+        g.DrawText(label, new Point(left + 8, Top + 9));
     }
 
     private static void Bar(DrawingContext g, IBrush brush, double x, double width, double height, double h) =>

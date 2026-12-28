@@ -8,7 +8,7 @@ public sealed record ProfileStatus(Profile Profile, bool IsBuiltIn, IReadOnlyLis
 
 /// <summary>
 /// Finds the Profile for one game: the User Profile <c>&lt;game&gt;.json</c> in the user's folder if there is one, else
-/// the Built-in Profile. After <see cref="Start"/>, reloads when that file or a WAV clip in the folder changes.
+/// the Built-in Profile. After <see cref="Start"/>, reloads when that file or a WAV file in the folder changes.
 /// </summary>
 /// <remarks>
 /// Looks at the files a few times a second rather than using <see cref="FileSystemWatcher"/>, which misses edits
@@ -53,7 +53,7 @@ public sealed class ProfileStore : IDisposable
 
     public ProfileStatus Current { get; private set; }
 
-    /// <summary>The User Profile was saved, fixed, broken or deleted, or a clip changed. Raised on a background thread, one at a time.</summary>
+    /// <summary>The User Profile was saved, fixed, broken or deleted, or a Sound changed. Raised on a background thread, one at a time.</summary>
     public event Action<ProfileStatus>? Changed;
 
     /// <summary>
@@ -75,7 +75,26 @@ public sealed class ProfileStore : IDisposable
     }
 
     /// <summary>Starts looking for changes. Subscribe to <see cref="Changed"/> first.</summary>
-    public void Start() => _poll.Change(PollInterval, Timeout.InfiniteTimeSpan);
+    public void Start()
+    {
+        RefreshSchema();
+        _poll.Change(PollInterval, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>A newer version may allow more in a Profile than the schema <see cref="Customize"/> once wrote.</summary>
+    private void RefreshSchema()
+    {
+        var path = Path.Combine(_folder, SchemaFile);
+        try
+        {
+            if (File.Exists(path) && File.ReadAllText(path) != ProfileSchema.Json)
+                File.WriteAllText(path, ProfileSchema.Json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Only editors use it, so an old one does no harm to the Profile.
+        }
+    }
 
     public void Dispose()
     {
@@ -110,7 +129,7 @@ public sealed class ProfileStore : IDisposable
                 _poll.Change(PollInterval, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>Changes whenever the User Profile or a clip does.</summary>
+    /// <summary>Changes whenever the User Profile or a Sound does.</summary>
     private string Look()
     {
         try

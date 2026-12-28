@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-labelledby="t d">
+  <title id="t">sense-4-pc</title>
+  <desc id="d">Adaptive triggers and HD haptics for PC games that don't support them. A controller outline with waves coming from both grips.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", "Ubuntu Sans", Ubuntu, Helvetica, Arial, sans-serif; }
+    .wave { fill: none; stroke: #ff9d5c; stroke-width: 5; stroke-linecap: round; animation: pulse 2.4s ease-out infinite; }
+    .w2 { animation-delay: .15s } .w3 { animation-delay: .3s }
+    .r2 { animation: pull 2.4s ease-in-out infinite; }
+    @keyframes pulse { 0%, 30% { opacity: .15 } 42% { opacity: 1 } 80%, 100% { opacity: .15 } }
+    @keyframes pull { 0%, 10% { transform: translateY(0) } 32%, 55% { transform: translateY(11px) } 80%, 100% { transform: translateY(0) } }
+    @media (prefers-reduced-motion: reduce) { .wave, .r2 { animation: none } }
+  </style>
+  <rect width="1200" height="360" rx="20" fill="#0d1117"/>
+  <text x="72" y="168" font-size="84" font-weight="700" fill="#e6edf3">sense-4-pc</text>
+  <text x="76" y="222" font-size="29" fill="#b1bac4">Adaptive triggers and HD haptics</text>
+  <text x="76" y="260" font-size="29" fill="#b1bac4">for PC games that don't have them</text>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M768 92 q4 -34 38 -34 h22 q16 0 18 34 z" fill="#23537f"/>
+    <path class="r2" d="M1032 92 q-4 -34 -38 -34 h-22 q-16 0 -18 34 z" transform-origin="center" fill="#4aa8ff"/>
+    <path d="M790 84 C820 74 850 78 868 84 H932 C950 78 980 74 1010 84 C1046 94 1062 150 1076 216 C1086 266 1080 306 1050 308 C1020 310 1004 262 980 240 C968 230 954 228 940 228 H860 C846 228 832 230 820 240 C796 262 780 310 750 308 C720 306 714 266 724 216 C738 150 754 94 790 84 Z" fill="#161b22" stroke="#e6edf3" stroke-width="5"/>
+    <path d="M850 96 H950 L942 146 Q940 154 932 154 H868 Q860 154 858 146 Z" fill="#21262d" stroke="#8b949e" stroke-width="3"/>
+    <g fill="#21262d" stroke="#8b949e" stroke-width="3"><circle cx="852" cy="190" r="24"/><circle cx="948" cy="190" r="24"/></g>
+    <path d="M790 116 v36 M772 134 h36" stroke="#8b949e" stroke-width="11"/>
+    <g fill="none" stroke="#8b949e" stroke-width="3"><circle cx="1010" cy="114" r="8"/><circle cx="1010" cy="154" r="8"/><circle cx="990" cy="134" r="8"/><circle cx="1030" cy="134" r="8"/></g>
+  </g>
+  <g>
+    <path class="wave" d="M702 226 q-10 34 0 68"/><path class="wave w2" d="M684 214 q-15 46 0 92"/><path class="wave w3" d="M666 202 q-20 58 0 116"/>
+    <path class="wave" d="M1098 226 q10 34 0 68"/><path class="wave w2" d="M1116 214 q15 46 0 92"/><path class="wave w3" d="M1134 202 q20 58 0 116"/>
+  </g>
+</svg>

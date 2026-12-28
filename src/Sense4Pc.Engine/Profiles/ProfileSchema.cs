@@ -66,7 +66,7 @@ public static class ProfileSchema
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
             ["title"] = "sense-4-pc Profile",
             ["type"] = "object",
-            ["required"] = Array("profileVersion", "game", "effects", "rules"),
+            ["required"] = Array("profileVersion", "game", "effects", "links"),
             ["additionalProperties"] = false,
             ["properties"] = new JsonObject
             {
@@ -76,20 +76,20 @@ public static class ProfileSchema
                 ["effects"] = new JsonObject
                 {
                     ["type"] = "object",
-                    ["description"] = "Effects by name, for the rules to use.",
+                    ["description"] = "Effects by name, for the Links to use.",
                     ["additionalProperties"] = Effect(),
                 },
-                ["rules"] = new JsonObject
+                ["links"] = new JsonObject
                 {
                     ["type"] = "array",
-                    ["description"] = "What each Game Event does. The first rule that matches wins.",
-                    ["items"] = OneOfKind("on", allRequired: false, kinds: events.ToDictionary(e => e.Key, e => Rule(e.Value))),
+                    ["description"] = "What each Game Event does. The first Link that matches wins.",
+                    ["items"] = OneOfKind("on", allRequired: false, kinds: events.ToDictionary(e => e.Key, e => Link(e.Value))),
                 },
             },
         };
     }
 
-    private static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: "volume", kinds: new Dictionary<string, JsonObject>
+    private static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
     {
         ["off"] = new(),
         ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
@@ -101,38 +101,41 @@ public static class ProfileSchema
             ["attackMs"] = Number(0, 5000),
             ["releaseMs"] = Number(0, 5000),
             ["durationMs"] = Number(1, 5000),
+            ["grips"] = Grips(),
         },
-        ["clip"] = new() { ["file"] = new JsonObject { ["type"] = "string" }, ["volume"] = Number(0, 1) },
-        ["continuous"] = new() { ["frequency"] = Setting(10, 1000), ["amplitude"] = Setting(0, 1) },
+        ["sound"] = new() { ["file"] = new JsonObject { ["type"] = "string" }, ["volume"] = Number(0, 1), ["grips"] = Grips() },
+        ["continuous"] = new() { ["frequency"] = Setting(10, 1000), ["amplitude"] = Setting(0, 1), ["grips"] = Grips() },
     });
 
-    private static JsonObject Rule(Type gameEvent)
+    private static JsonObject Grips() => new() { ["enum"] = Array("left", "right", "both"), ["description"] = "Where to play it. Both if left out." };
+
+    private static JsonObject Link(Type gameEvent)
     {
         var choices = GameEventFields.Of(gameEvent).Where(GameEventFields.IsChoice).ToList();
         var when = new JsonObject();
         foreach (var field in choices)
             when[GameEventFields.NameOf(field)] = new JsonObject { ["enum"] = Array([.. GameEventFields.ChoicesOf(field)]) };
 
-        var rule = new JsonObject
+        var link = new JsonObject
         {
             ["when"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["properties"] = when },
             ["haptic"] = new JsonObject { ["type"] = "string" },
         };
         if (!GameEventFields.IsMoment(gameEvent))
         {
-            rule["leftTrigger"] = new JsonObject { ["type"] = "string" };
-            rule["rightTrigger"] = new JsonObject { ["type"] = "string" };
+            link["leftTrigger"] = new JsonObject { ["type"] = "string" };
+            link["rightTrigger"] = new JsonObject { ["type"] = "string" };
         }
-        return rule;
+        return link;
     }
 
     /// <summary>An object whose <paramref name="selector"/> property decides which other properties it has, and maybe needs.</summary>
-    private static JsonObject OneOfKind(string selector, Dictionary<string, JsonObject> kinds, bool allRequired, string? optional = null)
+    private static JsonObject OneOfKind(string selector, Dictionary<string, JsonObject> kinds, bool allRequired, string[]? optional = null)
     {
         var alternatives = new JsonArray();
         foreach (var (kind, properties) in kinds)
         {
-            var required = allRequired ? properties.Select(p => p.Key).Where(name => name != optional).ToArray() : [];
+            var required = allRequired ? properties.Select(p => p.Key).Except(optional ?? []).ToArray() : [];
             properties[selector] = new JsonObject { ["const"] = kind };
             alternatives.Add(new JsonObject
             {

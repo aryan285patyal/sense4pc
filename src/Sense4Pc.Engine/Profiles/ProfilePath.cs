@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Sense4Pc.Engine;
 
-/// <summary>Names a place in a Profile for error messages, e.g. <c>rules[2].when.weaponClass</c>.</summary>
+/// <summary>Names a place in a Profile for error messages, e.g. <c>links[2].when.weaponClass</c>.</summary>
 internal static class ProfilePath
 {
     public static string FromPointer(string pointer)

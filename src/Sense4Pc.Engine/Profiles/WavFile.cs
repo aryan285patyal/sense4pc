@@ -3,7 +3,7 @@ using Sense4Pc.Device;
 
 namespace Sense4Pc.Engine;
 
-/// <summary>Reads short WAV files for haptic clips: PCM (16, 24 or 32 bit) or 32-bit float, mono or stereo, any sample rate.</summary>
+/// <summary>Reads short WAV files for Sounds: PCM (16, 24 or 32 bit) or 32-bit float, mono or stereo, any sample rate.</summary>
 internal static class WavFile
 {
     private const int MaxSeconds = 10;

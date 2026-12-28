@@ -14,7 +14,7 @@ internal static class GameEventFields
 
     public static string NameOf(PropertyInfo field) => JsonNamingPolicy.CamelCase.ConvertName(field.Name);
 
-    /// <summary>Fields a rule can match on.</summary>
+    /// <summary>Fields a Link can match on.</summary>
     public static bool IsChoice(PropertyInfo field) => field.PropertyType.IsEnum;
 
     /// <summary>Fields an Effect setting can follow.</summary>

@@ -128,6 +128,18 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public void Starting_brings_an_outdated_schema_file_up_to_date()
+    {
+        var schema = Path.Combine(_folder, "profile.schema.json");
+        Save(Resistance(5));
+        File.WriteAllText(schema, "from an older version");
+
+        using var store = Open();
+
+        Assert.Equal(ProfileSchema.Json, File.ReadAllText(schema));
+    }
+
+    [Fact]
     public void Customize_never_overwrites_the_users_own_Profile()
     {
         Save(Resistance(5));
@@ -188,9 +200,9 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
-    public void Saving_a_clip_reloads_the_Profile_that_uses_it()
+    public void Saving_a_Sound_reloads_the_Profile_that_uses_it()
     {
-        Save(Resistance(5).Replace("\"effects\":{", """ "effects":{"boom":{"type":"clip","file":"boom.wav"},"""));
+        Save(Resistance(5).Replace("\"effects\":{", """ "effects":{"boom":{"type":"sound","file":"boom.wav"},"""));
         using var store = Open();
         Assert.Contains("no such file", Assert.Single(store.Current.Errors));
 

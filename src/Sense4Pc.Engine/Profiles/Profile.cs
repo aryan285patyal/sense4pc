@@ -15,33 +15,33 @@ public sealed class Profile
     /// <summary>The only Profile format version this build understands.</summary>
     public const int Version = 1;
 
-    internal Profile(string game, IReadOnlyList<ProfileRule> rules) => (Game, Rules) = (game, rules);
+    internal Profile(string game, IReadOnlyList<ProfileLink> links) => (Game, Links) = (game, links);
 
     /// <summary>The ID of the game this is for, e.g. <c>gta-v-enhanced</c>.</summary>
     public string Game { get; }
 
-    private IReadOnlyList<ProfileRule> Rules { get; }
+    private IReadOnlyList<ProfileLink> Links { get; }
 
     /// <summary>
     /// What <paramref name="state"/> does to <paramref name="trigger"/>, or null if this Profile never drives
-    /// that trigger from this type of State. No resistance if it does, but no rule matches this one.
+    /// that trigger from this type of State. No resistance if it does, but no Link matches this one.
     /// </summary>
     internal TriggerEffect? TriggerEffectFor(State state, Trigger trigger) =>
-        RulesFor(state).Any(rule => rule.For(trigger) is not null)
+        LinksFor(state).Any(link => link.For(trigger) is not null)
             ? Match(state)?.For(trigger)?.Invoke(state) ?? TriggerEffect.Off
             : null;
 
     /// <summary>The haptic Effect <paramref name="gameEvent"/> plays, if any.</summary>
     internal HapticEffect? HapticFor(GameEvent gameEvent) => Match(gameEvent)?.Haptic?.Invoke(gameEvent);
 
-    /// <summary>Whether any rule plays a haptic Effect for this type of Game Event.</summary>
-    internal bool HasHapticFor(GameEvent gameEvent) => RulesFor(gameEvent).Any(rule => rule.Haptic is not null);
+    /// <summary>Whether any Link plays a haptic Effect for this type of Game Event.</summary>
+    internal bool HasHapticFor(GameEvent gameEvent) => LinksFor(gameEvent).Any(link => link.Haptic is not null);
 
-    private ProfileRule? Match(GameEvent gameEvent) => RulesFor(gameEvent).FirstOrDefault(rule => rule.Matches(gameEvent));
+    private ProfileLink? Match(GameEvent gameEvent) => LinksFor(gameEvent).FirstOrDefault(link => link.Matches(gameEvent));
 
-    private IEnumerable<ProfileRule> RulesFor(GameEvent gameEvent) => Rules.Where(rule => rule.GameEvent == gameEvent.GetType());
+    private IEnumerable<ProfileLink> LinksFor(GameEvent gameEvent) => Links.Where(link => link.GameEvent == gameEvent.GetType());
 
-    /// <summary>Reads a Profile from JSON. WAV clips are looked up in <paramref name="folder"/>.</summary>
+    /// <summary>Reads a Profile from JSON. Sounds are looked up in <paramref name="folder"/>.</summary>
     public static ProfileResult Parse(string json, string folder) => new ProfileReader(folder).Read(json);
 
     /// <summary>The JSON text of the Built-in Profile for <paramref name="game"/>.</summary>
@@ -62,7 +62,7 @@ public sealed class Profile
 }
 
 /// <summary>What one Game Event type does when it matches.</summary>
-internal sealed record ProfileRule(
+internal sealed record ProfileLink(
     Type GameEvent,
     Func<GameEvent, bool> Matches,
     Func<GameEvent, TriggerEffect>? LeftTrigger,

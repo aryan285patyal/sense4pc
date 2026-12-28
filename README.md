@@ -124,6 +124,8 @@ Solid lines work today; dotted lines are in progress. The adapter only reports w
 dotnet test   # no controller needed
 ```
 
+Coding with an AI agent? Codex and Claude Code both work, from the same rules in [AGENTS.md](AGENTS.md). See the [setup](docs/agents/setup.md).
+
 Start with the [glossary](CONTEXT.md), the [design decisions](docs/adr) and the [open issues](https://github.com/aryan285patyal/sense4pc/issues).
 
 ## License

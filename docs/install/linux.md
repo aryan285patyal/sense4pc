@@ -33,12 +33,14 @@ and closing the window leaves the App running hidden. In that case, stop it with
 
 ## Building and running
 
-Needs the .NET 10 SDK.
+Needs the .NET 10 SDK. The GTA packet tests also need `g++`.
 
 ```sh
 dotnet test                              # the test suite; no controller needed
 dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49650
 ```
+
+For GTA V, see [GTA V on Linux](gta-v-linux.md).
 
 ## Changing how a game feels
 

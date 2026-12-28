@@ -1,0 +1,121 @@
+#include <winsock2.h>
+#include <windows.h>
+#include <bit>
+
+#include "StateReporter.h"
+
+namespace {
+struct ScriptHook {
+    void (*registerScript)(HMODULE, void (*)());
+    void (*unregisterScript)(HMODULE);
+    void (*wait)(DWORD);
+    void (*init)(std::uint64_t);
+    void (*push)(std::uint64_t);
+    std::uint64_t* (*call)();
+
+    // Script Hook V exports MSVC C++ names. Bind the HMODULE overload of scriptUnregister.
+    bool load()
+    {
+        auto module = GetModuleHandleW(L"ScriptHookV.dll");
+        if (!module)
+            return false;
+
+        return bind(module, registerScript, "?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z")
+            && bind(module, unregisterScript, "?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z")
+            && bind(module, wait, "?scriptWait@@YAXK@Z")
+            && bind(module, init, "?nativeInit@@YAX_K@Z")
+            && bind(module, push, "?nativePush64@@YAX_K@Z")
+            && bind(module, call, "?nativeCall@@YAPEA_KXZ");
+    }
+
+    template<class Function>
+    static bool bind(HMODULE module, Function& function, const char* name)
+    {
+        function = std::bit_cast<Function>(GetProcAddress(module, name));
+        return function != nullptr;
+    }
+
+    template<class... Args>
+    std::optional<std::uint32_t> read(std::uint64_t hash, Args... args) const
+    {
+        init(hash);
+        (push(args), ...);
+        auto result = call();
+        if (!result)
+            return std::nullopt;
+        return static_cast<std::uint32_t>(*result);
+    }
+};
+
+ScriptHook hook;
+bool registered = false;
+
+// GTA V native IDs from https://github.com/alloc8or/gta5-nativedb-data
+std::optional<bool> playerInVehicle()
+{
+    if (hook.read(0x10FAB35428CCC9D7) != 0       // NETWORK_IS_GAME_IN_PROGRESS
+        || hook.read(0xCA97246103B63917) != 0    // NETWORK_IS_IN_SESSION
+        || hook.read(0xD83C2B94E7508980) != 0    // NETWORK_IS_SESSION_ACTIVE
+        || hook.read(0x10D0A8F259E93EC9) != 0    // GET_IS_LOADING_SCREEN_ACTIVE
+        || hook.read(0xB0034A223497FFCB) != 0    // IS_PAUSE_MENU_ACTIVE
+        || hook.read(0x5A859503B0C08678) != 1)   // IS_SCREEN_FADED_IN
+        return std::nullopt;
+
+    auto player = hook.read(0x4F8644AF03D0E0D6); // PLAYER_ID
+    if (!player || hook.read(0x5E9564D8246B909A, *player) != 1) // IS_PLAYER_PLAYING
+        return std::nullopt;
+
+    auto ped = hook.read(0xD80958FC74E988A6); // PLAYER_PED_ID
+    if (!ped || !*ped || hook.read(0x7239B21A38F536BA, *ped) != 1) // DOES_ENTITY_EXIST
+        return std::nullopt;
+
+    auto inVehicle = hook.read(0x997ABD671D25CA0B, *ped, 0); // IS_PED_IN_ANY_VEHICLE
+    if (!inVehicle)
+        return std::nullopt;
+    return *inVehicle != 0;
+}
+
+void sendPacket(std::string_view packet)
+{
+    // Script Hook can discard a suspended script without unwinding it. Release Winsock
+    // before yielding, outside DllMain. A failed send is covered by the next repeat.
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2, 2), &data) != 0)
+        return;
+
+    auto socket = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (socket != INVALID_SOCKET) {
+        u_long nonblocking = 1;
+        if (ioctlsocket(socket, FIONBIO, &nonblocking) == 0) {
+            sockaddr_in app{};
+            app.sin_family = AF_INET;
+            app.sin_port = htons(49650);
+            app.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            sendto(socket, packet.data(), static_cast<int>(packet.size()), 0,
+                   reinterpret_cast<const sockaddr*>(&app), sizeof(app));
+        }
+        closesocket(socket);
+    }
+    WSACleanup();
+}
+
+void script()
+{
+    StateReporter reporter;
+    while (true) {
+        reporter.tick(GetTickCount64(), playerInVehicle(), sendPacket);
+        hook.wait(0);
+    }
+}
+}
+
+BOOL WINAPI DllMain(HMODULE module, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH && hook.load()) {
+        hook.registerScript(module, script);
+        registered = true;
+    } else if (reason == DLL_PROCESS_DETACH && registered) {
+        hook.unregisterScript(module);
+    }
+    return TRUE;
+}

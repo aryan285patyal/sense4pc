@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Sense4Pc.Contracts;
 using Sense4Pc.Device;
 
@@ -15,7 +16,12 @@ public sealed class Profile
     /// <summary>The only Profile format version this build understands.</summary>
     public const int Version = 1;
 
-    internal Profile(string game, IReadOnlyList<ProfileLink> links) => (Game, Links) = (game, links);
+    internal Profile(string game, IReadOnlyList<ProfileLink> links, JsonObject source, string json) =>
+        (Game, Links, Source, Json) = (game, links, source, json);
+
+    internal string Json { get; }
+
+    internal JsonObject Source { get; }
 
     /// <summary>The ID of the game this is for, e.g. <c>gta-v-enhanced</c>.</summary>
     public string Game { get; }

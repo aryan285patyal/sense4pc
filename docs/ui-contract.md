@@ -207,15 +207,17 @@ Each is one line, `<place>: <what is wrong>`, in English:
 - `Profile: not valid JSON (line 12): <detail>`
 - `can't use the Profile folder <path>: <OS error>`
 
-## Profile editing (planned in #23)
+## Profile editing (issue #23)
 
 Use the same `ProfileStore` instance as the running engine. All editing calls are synchronous.
 Keep one draft per editor and call its methods serially.
 
 - `store.Game` returns a `ProfileGame` with `Id`, `DisplayName`, `IsBuiltIn` and nullable
   `LastChangedUtc` (user file modification time, including a broken file, or null for the Built-in).
-  Create a store for each ID in `ProfileStore.SupportedGames`.
-- `store.OpenDraft()` returns a `ProfileDraft` from the last working Profile. Reopen to revert.
+  Here `IsBuiltIn` means there is no User Profile on disk. Use `Current` for the active Profile.
+  Create a store for each ID in `ProfileStore.SupportedGames` (a list of strings).
+- `store.OpenDraft()` returns a `ProfileDraft` from the latest valid file, falling back to
+  the active Profile if the file is broken. Reopen to revert.
   `IsDirty` tracks edits since opening or saving. Check `HasConflict` on `Changed` and before
   discarding edits. It compares the actual file contents with the draft's base, including creation
   and deletion. An unreadable file or a broken Profile also blocks saving.
@@ -244,10 +246,13 @@ Keep one draft per editor and call its methods serially.
 - `draft.Save()` and `draft.ResetToBuiltIn()` return a list of errors. An empty list means
   success. Save validates the whole Profile, atomically replaces the file and clears dirty
   state. Reset discards edits, removes the User Profile and its referenced WAVs inside the
-  folder, and restores the Built-in. Reopen after reset. Both use the normal store reload.
+  folder, and restores the Built-in in the same draft. Both use the normal store reload.
 - On a conflict, keep the draft and offer to reopen the file. On validation or write failure,
   show the errors and keep the draft. The previous Profile file stays intact. Reset reports
   cleanup errors separately if the Profile was removed but a Sound could not be deleted.
+  Only referenced WAV files are removed. A Sound behind a symlinked subfolder is left in place.
+  A broken file that differs from the last working Profile must be fixed externally first.
+  The store checks the file again before replacing it. External editors can still race the final rename.
 
 
 ## Not provided

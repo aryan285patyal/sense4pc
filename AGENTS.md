@@ -36,6 +36,9 @@ Several agents work on this repo at the same time, one ticket each.
 - **Before asking for a merge**, merge the latest `origin/main` into your branch, then run `dotnet build` and `dotnet test` on the result.
 - **The controller and UDP port 49650 are shared too**: one App at a time. Check with `ss -lunp | grep 49650`, and stop only an App you started.
 
+GitHub Actions runs the **Linux** check on every pull request, including drafts, and every push to `main`.
+Run the build and tests locally first. Wait for a green Linux check before asking for a merge.
+
 ## Layout and build
 
 .NET 10 (`global.json` opts into the Microsoft.Testing.Platform runner). `dotnet test` runs everything; no controller needed. If `dotnet` isn't found, try `~/.dotnet/dotnet`.

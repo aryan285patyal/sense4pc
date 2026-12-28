@@ -47,6 +47,18 @@ once its cause is fixed.
 
 `IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
 
+### Trigger positions (planned in #11)
+
+| Member on `IController` | Type | Meaning |
+|---|---|---|
+| `Positions` | `TriggerPositions?` | Last USB sample, or null before the first report and after disconnect. |
+| `PositionsChanged` | `event Action<TriggerPositions?>` | First sample, a change on either trigger, or null when the sample is lost. |
+
+`TriggerPositions.Left` (L2) and `Right` (R2) are bytes from 0 (released) to 255 (fully pulled).
+Both come from the same report. Reading is shared with the game and Steam Input. A connected
+controller can briefly have no sample. Treat null as unavailable. Updates can come hundreds
+of times a second. Read `Positions` on the UI refresh timer rather than posting every change.
+
 ## Haptics: `IHapticOutput` (on main)
 
 Created by `Composition.CreateHapticOutput()`, which throws `PlatformNotSupportedException` on anything but Linux.
@@ -257,7 +269,7 @@ Keep one draft per editor and call its methods serially.
   The store checks the file again before replacing it. External editors can still race the final rename.
 
 
-## Feel it and Link activity (PR #40)
+## Feel it and Link activity (on main)
 
 Use the same `EffectEngine` as the live game and Recording session. Preview takes concrete
 Effects from `Sense4Pc.Device`. It works without a game, a Link or a saved Profile.

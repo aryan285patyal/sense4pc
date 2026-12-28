@@ -16,10 +16,12 @@ namespace Sense4Pc.Engine;
 public static class ProfileSchema
 {
     /// <summary>The schema, as indented JSON text.</summary>
-    public static string Json { get; } = Create().ToJsonString(new() { WriteIndented = true });
+    public static string Json { get; } = Create(forEditor: true).ToJsonString(new() { WriteIndented = true });
 
     private static readonly Lock Evaluating = new();
-    private static readonly Lazy<JsonSchema> Compiled = new(() => JsonSchema.FromText(Json));
+    // The reader compares start and end directly. Avoid evaluating hundreds of editor-only
+    // conditions for each Effect while the store is waiting to reload a Profile.
+    private static readonly Lazy<JsonSchema> Compiled = new(() => JsonSchema.FromText(Create(forEditor: false).ToJsonString()));
 
     internal static IReadOnlyList<string> Check(JsonNode profile)
     {
@@ -59,7 +61,7 @@ public static class ProfileSchema
         return schema?["enum"]?.AsArray().Select(value => value!.ToString()) ?? [];
     }
 
-    private static JsonObject Create()
+    private static JsonObject Create(bool forEditor)
     {
         var events = GameEventCodec.EventTypes;
         return new JsonObject
@@ -78,7 +80,7 @@ public static class ProfileSchema
                 {
                     ["type"] = "object",
                     ["description"] = "Effects by name, for the Links to use.",
-                    ["additionalProperties"] = Effect(),
+                    ["additionalProperties"] = Effect(forEditor),
                 },
                 ["links"] = new JsonObject
                 {
@@ -90,7 +92,7 @@ public static class ProfileSchema
         };
     }
 
-    internal static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
+    internal static JsonObject Effect(bool forEditor = false) => OneOfKind("type", allRequired: true, forEditor: forEditor, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
     {
         ["off"] = new(),
         ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
@@ -146,7 +148,7 @@ public static class ProfileSchema
     }
 
     /// <summary>An object whose <paramref name="selector"/> property decides which other properties it has, and maybe needs.</summary>
-    private static JsonObject OneOfKind(string selector, Dictionary<string, JsonObject> kinds, bool allRequired, string[]? optional = null)
+    private static JsonObject OneOfKind(string selector, Dictionary<string, JsonObject> kinds, bool allRequired, string[]? optional = null, bool forEditor = false)
     {
         var alternatives = new JsonArray();
         foreach (var (kind, properties) in kinds)
@@ -159,7 +161,7 @@ public static class ProfileSchema
                 ["additionalProperties"] = false,
                 ["properties"] = properties,
             };
-            if (kind == "automatic")
+            if (forEditor && kind == "automatic")
                 constraints["allOf"] = HardPointOrder();
             alternatives.Add(new JsonObject
             {

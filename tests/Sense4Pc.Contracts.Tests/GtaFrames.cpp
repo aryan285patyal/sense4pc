@@ -13,12 +13,14 @@ int main()
         std::uint64_t now;
         std::string player;
         std::uint32_t group = 0;
+        bool shooting = false;
+        std::uint32_t ammo = 0;
         if (!(input >> now >> player))
             return 1;
-        input >> group;
+        input >> group >> shooting >> ammo;
         std::optional<PlayerState> state;
         if (player != "outside")
-            state = PlayerState{player == "vehicle", group};
+            state = PlayerState{player == "vehicle", group, shooting, ammo};
         reporter.tick(now, state, [](std::string_view packet) {
             std::cout << packet << '\t';
         });

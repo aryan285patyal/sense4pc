@@ -9,6 +9,7 @@
     "pistol-shot": { "type": "pulse", "frequency": 160, "amplitude": 0.8, "attackMs": 2, "releaseMs": 40, "durationMs": 60 },
     "rifle-shot": { "type": "pulse", "frequency": 130, "amplitude": 0.9, "attackMs": 2, "releaseMs": 30, "durationMs": 50 },
     "shotgun-shot": { "type": "pulse", "frequency": 70, "amplitude": 1.0, "attackMs": 2, "releaseMs": 100, "durationMs": 140 },
+    "heavy-shot": { "type": "pulse", "frequency": 55, "amplitude": 1.0, "attackMs": 2, "releaseMs": 140, "durationMs": 210 },
     "engine": {
       "type": "continuous",
       "frequency": { "from": "rpm", "in": [0, 1], "out": [35, 120] },
@@ -22,6 +23,7 @@
     { "on": "weaponFired", "when": { "weaponClass": "pistol" }, "haptic": "pistol-shot" },
     { "on": "weaponFired", "when": { "weaponClass": "rifle" }, "haptic": "rifle-shot" },
     { "on": "weaponFired", "when": { "weaponClass": "shotgun" }, "haptic": "shotgun-shot" },
+    { "on": "weaponFired", "when": { "weaponClass": "heavy" }, "haptic": "heavy-shot" },
     { "on": "vehicleTelemetry", "haptic": "engine" }
   ]
 }

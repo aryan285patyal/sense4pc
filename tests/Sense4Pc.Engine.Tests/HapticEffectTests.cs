@@ -39,6 +39,7 @@ public class HapticEffectTests
     [InlineData(WeaponClass.Pistol, 60, 9)] // 160 Hz x 0.06 s = 9.6
     [InlineData(WeaponClass.Rifle, 50, 6)] // 130 Hz x 0.05 s = 6.5
     [InlineData(WeaponClass.Shotgun, 140, 9)] // 70 Hz x 0.14 s = 9.8
+    [InlineData(WeaponClass.Heavy, 210, 11)] // 55 Hz x 0.21 s = 11.55
     public void Each_weapon_class_has_its_own_pulse(WeaponClass weaponClass, int durationMs, int cycles)
     {
         var haptics = new FakeHapticOutput();

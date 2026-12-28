@@ -92,7 +92,52 @@ public class GtaAdapterTests
         return hash + (hash << 15);
     }
 
-    private static State[][] Report(params string[] samples)
+    [Fact]
+    public void Sends_one_Moment_per_shot_even_when_shooting_spans_several_frames()
+    {
+        var frames = Report("0 foot 970310034 0 30", "10 foot 970310034 1 29", "20 foot 970310034 1 29",
+            "30 foot 970310034 1 28", "40 foot 970310034 0 28", "50 foot 970310034 1 27");
+
+        var shot = new WeaponFired(WeaponClass.Rifle);
+        Assert.Equal([shot], frames[1]);
+        Assert.Empty(frames[2]);
+        Assert.Equal([shot], frames[3]);
+        Assert.Empty(frames[4]);
+        Assert.Equal([shot], frames[5]);
+    }
+
+    [Fact]
+    public void Never_reports_shots_in_a_car_or_outside_story_mode()
+    {
+        var frames = Report("0 vehicle 416676503 1 9", "1 outside 416676503 1 8",
+            "2 foot 416676503 1 7", "3 foot 416676503 1 7");
+
+        Assert.Empty(frames[0].OfType<Moment>());
+        Assert.Empty(frames[1]);
+        Assert.Equal([new PlayerOnFoot(), new WeaponFired(WeaponClass.Pistol)], frames[2]);
+        Assert.Empty(frames[3]);
+    }
+
+    [Theory]
+    [InlineData("GROUP_PISTOL", WeaponClass.Pistol)]
+    [InlineData("GROUP_SMG", WeaponClass.Rifle)]
+    [InlineData("GROUP_SHOTGUN", WeaponClass.Shotgun)]
+    [InlineData("GROUP_HEAVY", WeaponClass.Heavy)]
+    public void A_shot_uses_the_equipped_class(string group, WeaponClass expected)
+    {
+        var frames = Report($"0 foot {Joaat(group)} 1 15");
+        Assert.Equal([new PlayerOnFoot(), new EquippedWeapon(expected), new WeaponFired(expected)], frames[0]);
+    }
+
+    [Theory]
+    [InlineData("GROUP_UNARMED")]
+    [InlineData("GROUP_MELEE")]
+    public void Non_firing_classes_do_not_send_a_shot(string group)
+    {
+        Assert.Empty(Report($"0 foot {Joaat(group)} 1 0")[0].OfType<Moment>());
+    }
+
+    private static GameEvent[][] Report(params string[] samples)
     {
         using var reporter = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "gta-frames"))
         {
@@ -100,7 +145,7 @@ public class GtaAdapterTests
             RedirectStandardOutput = true,
         })!;
 
-        var frames = new State[samples.Length][];
+        var frames = new GameEvent[samples.Length][];
         for (var i = 0; i < samples.Length; i++)
         {
             reporter.StandardInput.WriteLine(samples[i]);
@@ -109,7 +154,7 @@ public class GtaAdapterTests
             {
                 var result = GameEventCodec.Decode(Encoding.UTF8.GetBytes(packet));
                 Assert.True(result.IsSuccess, result.Error);
-                return Assert.IsAssignableFrom<State>(result.GameEvent);
+                return Assert.IsAssignableFrom<GameEvent>(result.GameEvent);
             }).ToArray();
         }
         reporter.StandardInput.Close();

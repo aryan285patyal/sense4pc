@@ -42,7 +42,7 @@ public sealed partial class HidrawController
                 if (DualSenseInputReport.ReadPositions(new ReadOnlySpan<byte>(buffer, (int)count)) is { } sample)
                     Publish(handle, sample);
             }
-            Disconnect("Controller stopped responding; looking for it again…", handle);
+            HandleIoFailure(handle);
         }
         catch (ObjectDisposedException) when (!retained)
         {

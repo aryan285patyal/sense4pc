@@ -105,6 +105,24 @@ public sealed class AutomaticTests
         Assert.Equal(revised.Ticks, controller.TriggerWrites.Last().Effect);
     }
 
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(101, false)]
+    [InlineData(200, false)]
+    public void Tick_start_cannot_follow_the_end_in_the_profile_or_editor_schema(int tickStart, bool valid)
+    {
+        var effect = JsonNode.Parse(Settings)!;
+        effect["end"] = 100;
+        effect["tickStart"] = tickStart;
+        var json = Profiles.Json("\"pull\":" + effect, "");
+        var result = Profile.Parse(json, "");
+        var schema = Json.Schema.JsonSchema.FromText(ProfileSchema.Json);
+        Assert.Equal(valid, schema.Evaluate(JsonNode.Parse(json)).IsValid);
+        Assert.Equal(valid, result.Profile != null);
+        if (!valid)
+            Assert.Contains("tickStart must be at or before end", Assert.Single(result.Errors));
+    }
+
     [Fact]
     public void The_exported_schema_rejects_a_hard_point_that_ends_at_or_before_its_start()
     {

@@ -101,7 +101,7 @@ public static class ProfileSchema
         {
             ["start"] = Whole(1, TriggerEffect.Automatic.MaximumEnd - 1),
             ["end"] = Whole(2, TriggerEffect.Automatic.MaximumEnd),
-            ["tickStart"] = Whole(1, byte.MaxValue - 1),
+            ["tickStart"] = Whole(1, TriggerEffect.Automatic.MaximumEnd),
             ["hardStrength"] = Whole(1, byte.MaxValue),
             ["tickStrength"] = Whole(1, byte.MaxValue),
             ["rpm"] = new JsonObject
@@ -162,7 +162,7 @@ public static class ProfileSchema
                 ["properties"] = properties,
             };
             if (forEditor && kind == "automatic")
-                constraints["allOf"] = HardPointOrder();
+                constraints["allOf"] = AutomaticPositions();
             alternatives.Add(new JsonObject
             {
                 ["if"] = new JsonObject
@@ -182,17 +182,24 @@ public static class ProfileSchema
         };
     }
 
-    // JSON Schema has no comparison between sibling values. For each possible start,
-    // require the corresponding minimum end, even in an external editor.
-    private static JsonArray HardPointOrder()
+    // JSON Schema cannot compare siblings directly. One condition per possible end
+    // constrains both start and tickStart, including in external editors.
+    private static JsonArray AutomaticPositions()
     {
         var conditions = new JsonArray();
-        for (var start = 2; start < TriggerEffect.Automatic.MaximumEnd; start++)
+        for (var end = 2; end <= TriggerEffect.Automatic.MaximumEnd; end++)
         {
             conditions.Add(new JsonObject
             {
-                ["if"] = new JsonObject { ["properties"] = new JsonObject { ["start"] = new JsonObject { ["const"] = start } } },
-                ["then"] = new JsonObject { ["properties"] = new JsonObject { ["end"] = new JsonObject { ["minimum"] = start + 1 } } },
+                ["if"] = new JsonObject { ["properties"] = new JsonObject { ["end"] = new JsonObject { ["const"] = end } } },
+                ["then"] = new JsonObject
+                {
+                    ["properties"] = new JsonObject
+                    {
+                        ["start"] = new JsonObject { ["maximum"] = end - 1 },
+                        ["tickStart"] = new JsonObject { ["maximum"] = end, ["description"] = "tickStart must be at or before end." },
+                    },
+                },
             });
         }
         return conditions;

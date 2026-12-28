@@ -13,6 +13,7 @@ namespace Sense4Pc.Device.Linux;
 /// </remarks>
 public sealed partial class HidrawController : IController, IDisposable
 {
+    private const string Unplugged = "Controller unplugged; looking for a USB DualSense…";
     private const string UsbBus = "0003";
     private const string SysClassHidraw = "/sys/class/hidraw";
     private const string DevDirectory = "/dev";
@@ -70,7 +71,7 @@ public sealed partial class HidrawController : IController, IDisposable
                 // Unplugged between polls; fall through to disconnect.
             }
         }
-        Disconnect("Controller stopped responding; looking for it again…", handle);
+        HandleIoFailure(handle);
     }
 
     private void Poll()
@@ -91,7 +92,7 @@ public sealed partial class HidrawController : IController, IDisposable
             lock (_lock) current = _devicePath;
 
             if (current is not null && found != current)
-                Disconnect("Controller unplugged; looking for a USB DualSense…");
+                Disconnect(Unplugged);
             if (found is not null && found != current)
                 Connect(found);
             if (found is null && current is null)
@@ -165,12 +166,25 @@ public sealed partial class HidrawController : IController, IDisposable
         new Thread(() => ReadInput(handle)) { IsBackground = true, Name = "DualSense input" }.Start();
     }
 
-    private void Disconnect(string status, SafeFileHandle? expected = null)
+    private void HandleIoFailure(SafeFileHandle handle)
+    {
+        // A hang-up or failed write can arrive before the next device search.
+        lock (_lock)
+        {
+            if (_handle != handle)
+                return;
+            var entry = Path.Combine(_sysClassHidraw, Path.GetFileName(_devicePath!), "device", "uevent");
+            var status = File.Exists(entry) ? "Controller stopped responding; looking for it again…" : Unplugged;
+            Disconnect(status);
+        }
+    }
+
+    private void Disconnect(string status)
     {
         bool hadPositions;
         lock (_lock)
         {
-            if (_handle is null || (expected is not null && expected != _handle))
+            if (_handle is null)
                 return;
             hadPositions = _positions.HasValue;
             _positions = null;

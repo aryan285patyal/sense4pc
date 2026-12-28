@@ -16,6 +16,17 @@ public sealed class AutomaticTests
     }
 
     [Fact]
+    public void Vibration_must_cover_the_travel_back_to_the_end_of_the_hard_point()
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => new TriggerEffect.Automatic(40, 100, 200, 255, 255, 600));
+        Assert.Equal("tickStart", error.ParamName);
+        Assert.Contains("end", error.Message);
+        var automatic = new TriggerEffect.Automatic(40, 100, 100, 255, 255, 600);
+        Assert.Equal(automatic.Ticks, automatic.At(109, automatic.HardPoint));
+        Assert.Equal(automatic.Ticks, automatic.At(101, automatic.Ticks));
+    }
+
+    [Fact]
     public void Reference_modes_use_the_exact_rifle_bytes_and_only_the_selected_trigger()
     {
         var automatic = new TriggerEffect.Automatic(80, 152, 80, 255, 255, 600);

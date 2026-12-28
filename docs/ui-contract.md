@@ -241,6 +241,9 @@ Keep one draft per editor and call its methods serially.
 - `ProfileCatalog.Settings` maps type to setting name to `SettingRange` with nullable
   `Minimum`, `Maximum`, `Whole`, `Choices`, `Optional` and nullable `Step` (60 for Automatic RPM). Bounds are inclusive for fixed
   values. Weapon and Automatic end must exceed start. See the schema for field mappings.
+  For Automatic, the **Ticks start** control edits `end`, which sets where ticking begins.
+  Ticks start above `end + 8` and stop at or below `end`. `tickStart` only positions the
+  vibration in tick mode and must be between 1 and `end` inclusive.
 - `ProfileCatalog.Events` lists `LinkEvent` with `On` (wire name), nullable `Weapon`
   (wire value), `DisplayName` (e.g. Shotgun fired), `Group` (Weapons, Vehicles or Other)
   and `IsMoment`. A null weapon matches all classes. Use triggers for States and haptics

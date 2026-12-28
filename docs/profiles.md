@@ -50,9 +50,11 @@ Each has a name of your choice, and several Links can use the same one.
 
 All six values are integers. Positions use the full travel from 0 to 255. The trigger moves freely
 until the hard point at `start` (1–246). Its `end` (2–247) must be greater than `start`.
-Pull past `end + 8` to start ticking. Ease back to `end` or below to restore the hard point.
-Between the thresholds the previous mode holds. `tickStart` (1–254) sets the start of vibration
-in tick mode. Both strengths run from 1 to 255. `rpm` runs from 300 to 1200 in steps of 60.
+`end` sets where ticking begins. Pull past `end + 8` to start ticking and ease back to `end` or
+below to restore the hard point. Between the thresholds the previous mode holds.
+`tickStart` only positions the vibration in tick mode. It must be from 1 through `end` so you
+feel the ticks as soon as the mode switches. Both strengths run from 1 to 255.
+`rpm` runs from 300 to 1200 in steps of 60.
 The controller ticks once per 60 RPM each second, so 600 RPM gives 10 ticks per second.
 The finger controls the ticks, even with an empty magazine. The rate limits are provisional
 pending a check by hand. A User Profile keeps its existing rifle settings until edited or reset.

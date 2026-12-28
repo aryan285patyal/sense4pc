@@ -17,7 +17,8 @@ public abstract partial record TriggerEffect
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(end, start);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(end, MaximumEnd);
             ArgumentOutOfRangeException.ThrowIfLessThan(tickStart, 1);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(tickStart, byte.MaxValue - 1);
+            if (tickStart > end)
+                throw new ArgumentOutOfRangeException(nameof(tickStart), "tickStart must be at or before end.");
             ArgumentOutOfRangeException.ThrowIfLessThan(hardStrength, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(hardStrength, byte.MaxValue);
             ArgumentOutOfRangeException.ThrowIfLessThan(tickStrength, 1);

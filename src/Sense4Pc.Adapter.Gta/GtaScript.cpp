@@ -46,10 +46,16 @@ struct ScriptHook {
 ScriptHook hook;
 bool registered = false;
 
+bool protectedSession()
+{
+    return GetModuleHandleW(L"BEClient_x64.dll") != nullptr;
+}
+
 // GTA V native IDs from https://github.com/alloc8or/gta5-nativedb-data
 std::optional<PlayerState> readPlayer()
 {
-    if (hook.read(0x10FAB35428CCC9D7) != 0       // NETWORK_IS_GAME_IN_PROGRESS
+    if (protectedSession()
+        || hook.read(0x10FAB35428CCC9D7) != 0    // NETWORK_IS_GAME_IN_PROGRESS
         || hook.read(0xCA97246103B63917) != 0    // NETWORK_IS_IN_SESSION
         || hook.read(0xD83C2B94E7508980) != 0    // NETWORK_IS_SESSION_ACTIVE
         || hook.read(0x10D0A8F259E93EC9) != 0    // GET_IS_LOADING_SCREEN_ACTIVE
@@ -110,7 +116,7 @@ void script()
 
 void registerScript(HMODULE module, HMODULE scriptHook)
 {
-    if (hook.bindExports(scriptHook)) {
+    if (!protectedSession() && hook.bindExports(scriptHook)) {
         hook.registerScript(module, script);
         registered = true;
     }
@@ -133,7 +139,7 @@ DWORD WINAPI loadScriptHook(void* context)
 
 BOOL WINAPI DllMain(HMODULE module, DWORD reason, LPVOID)
 {
-    if (reason == DLL_PROCESS_ATTACH) {
+    if (reason == DLL_PROCESS_ATTACH && !protectedSession()) {
         if (auto scriptHook = GetModuleHandleW(L"ScriptHookV.dll")) {
             registerScript(module, scriptHook);
         } else {

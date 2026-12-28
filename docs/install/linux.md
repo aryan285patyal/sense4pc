@@ -42,12 +42,14 @@ dotnet run --project src/Sense4Pc.App    # the tray App; listens on 127.0.0.1:49
 
 ## Changing how a game feels
 
-Press **Customize** in the App, then edit `~/.config/sense-4-pc/profiles/gta-v-enhanced.json`. See [profiles.md](../profiles.md).
+Choose a game to see its Links. Select a Link to see its Effects, or click a trigger or Grip to
+filter the list. Click the same part again to show all Links. To edit the JSON, follow the
+[Profile guide](../profiles.md).
 
 ## Haptics
 
 The controller's grips are driven as sound, on channels 3 and 4 of its USB audio device. There are two modes,
-switched with the **Exclusive haptics** checkbox in the App window (saved in `~/.config/sense-4-pc/settings.json`):
+switched with the **Exclusive haptics** checkbox under **Controller settings** (saved in `~/.config/sense-4-pc/settings.json`):
 
 - **Shared (default)** goes through PipeWire. The controller's speaker and headset jack keep working. It needs the
   controller's normal audio profile ("HiFi"), not "Pro Audio", because it uses the hidden four-channel sink
@@ -94,10 +96,11 @@ Any UDP client works too, e.g.
 
 ## Recording and replaying Game Events
 
-**Start recording** in the App window captures every incoming Game Event, with its timing, until you
+**Start recording** under **Game Events** captures every incoming Game Event, with its timing, until you
 press **Stop recording**. Recordings are saved to `~/.local/share/sense4pc/recordings/`.
 
-**Replay a Recording…** plays one back through the Engine to the controller, no game needed. While it
+**Test with a Recording** plays one back through the Engine to the controller, no game needed. Use
+**Stop replay** to stop it early. While it
 replays, live Game Events still show in the log (and are captured if you're recording) but don't reach
 the controller.
 

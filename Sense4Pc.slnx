@@ -7,6 +7,7 @@
     <Project Path="src/Sense4Pc.Engine/Sense4Pc.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Sense4Pc.App.Tests/Sense4Pc.App.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Contracts.Tests/Sense4Pc.Contracts.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Device.Tests/Sense4Pc.Device.Tests.csproj" />
     <Project Path="tests/Sense4Pc.Engine.Tests/Sense4Pc.Engine.Tests.csproj" />

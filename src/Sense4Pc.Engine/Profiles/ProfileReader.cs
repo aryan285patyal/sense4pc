@@ -67,7 +67,7 @@ internal sealed class ProfileReader(string folder)
 
         return _errors.Count > 0
             ? new ProfileResult(null, _errors)
-            : new ProfileResult(new Profile(root.GetProperty("game").GetString()!, links), []);
+            : new ProfileResult(new Profile(root.GetProperty("game").GetString()!, links, node.AsObject(), json), []);
     }
 
     private void CheckEffect(string name, JsonElement effect)

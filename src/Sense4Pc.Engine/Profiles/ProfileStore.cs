@@ -14,7 +14,7 @@ public sealed record ProfileStatus(Profile Profile, bool IsBuiltIn, IReadOnlyLis
 /// Looks at the files a few times a second rather than using <see cref="FileSystemWatcher"/>, which misses edits
 /// behind a symbolic link and goes dead when the folder is deleted.
 /// </remarks>
-public sealed class ProfileStore : IDisposable
+public sealed partial class ProfileStore : IDisposable
 {
     private const string SchemaFile = "profile.schema.json";
 
@@ -138,6 +138,8 @@ public sealed class ProfileStore : IDisposable
             {
                 var file = new FileInfo(path);
                 file = file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? file;
+                if (path == UserProfilePath && file.Exists)
+                    return $"{path} {file.LastWriteTimeUtc.Ticks} {File.ReadAllText(path)}";
                 return $"{path} {(file.Exists ? $"{file.LastWriteTimeUtc.Ticks} {file.Length}" : "missing")}";
             }));
         }
@@ -166,7 +168,9 @@ public sealed class ProfileStore : IDisposable
         try
         {
             if (!Files().Contains(UserProfilePath))
+            {
                 return new ProfileStatus(_builtIn, IsBuiltIn: true, []);
+            }
             json = File.ReadAllText(UserProfilePath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

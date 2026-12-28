@@ -18,11 +18,21 @@ internal sealed class ControllerPage : DockPanel
     private readonly TextBlock _empty = Text("No Links", 16, Muted);
     private LinkRow? _selected;
     private Part _filter;
-    private readonly Dictionary<LinkRow, long> _active = [];
+    private readonly Dictionary<LinkRow, (long Until, Part Parts)> _active = [];
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(80) };
 
-    public ControllerPage(ProfileStore store, Action back, Action refresh)
+    private readonly ProfileDraft _draft;
+    private readonly StackPanel _prompt = new() { Spacing = 8, Margin = new Thickness(24, 12), IsVisible = false };
+    private readonly TextBlock _errors = Text("", 14, Error);
+    private readonly Action _refresh;
+    private readonly Button _reopen;
+
+    public ControllerPage(ProfileStore store, Action back, Action refresh, IReadOnlyList<string> warnings, Action<IReadOnlyList<string>> reportReset)
     {
+        _refresh = refresh;
+        _reopen = Button("Reopen Profile", refresh);
+        _reopen.IsVisible = false;
+        _draft = store.OpenDraft();
         _timer.Tick += (_, _) => ExpireActivity();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
         var game = store.Game;
@@ -31,16 +41,18 @@ internal sealed class ControllerPage : DockPanel
         header.Margin = new Thickness(24, 12);
         var top = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
         top.Children.Add(header);
-        foreach (var error in store.Current.Errors)
-            top.Children.Add(new Border { Padding = new Thickness(24, 4), Child = Text(error, 14, Error) });
+        var messages = new StackPanel { Spacing = 4, Margin = new Thickness(24, 0) };
+        foreach (var error in store.Current.Errors.Concat(warnings))
+            messages.Children.Add(Text(error, 14, Error));
+        if (messages.Children.Count != 0)
+            top.Children.Add(new ScrollViewer { MaxHeight = 96, Content = messages });
         SetDock(top, Dock.Top);
         Children.Add(top);
         var links = new StackPanel { Spacing = 4, Margin = new Thickness(12, 6) };
-        var draft = store.OpenDraft();
         if (!game.IsBuiltIn)
-            AddReset(top, header, draft, refresh);
-        var effects = draft.Effects.ToDictionary(e => e.Name);
-        foreach (var link in draft.Links)
+            AddReset(top, header, store, reportReset);
+        var effects = _draft.Effects.ToDictionary(e => e.Name);
+        foreach (var link in _draft.Links)
             _rows.Add(new LinkRow(link, effects, Select));
         foreach (var name in new[] { "Weapons", "Vehicles", "Other" })
         {
@@ -75,24 +87,41 @@ internal sealed class ControllerPage : DockPanel
         Refresh();
     }
 
-    private static void AddReset(StackPanel top, StackPanel header, ProfileDraft draft, Action refresh)
+    private void AddReset(StackPanel top, StackPanel header, ProfileStore store, Action<IReadOnlyList<string>> reportReset)
     {
-        var message = Text("Reset to Built-in? This deletes the User Profile and its Sounds.", 15);
-        var errors = Text("", 14, Error);
-        var prompt = new StackPanel { Spacing = 8, Margin = new Thickness(24, 12), IsVisible = false };
-        var reset = Button("Reset to Built-in", () => prompt.IsVisible = true);
-        header.Children.Add(reset);
-        prompt.Children.Add(message);
-        prompt.Children.Add(Row(Button("Cancel", () => prompt.IsVisible = false), Button("Reset", () =>
+        header.Children.Add(Button("Reset to Built-in", () => _prompt.IsVisible = true));
+        _prompt.Children.Add(Text("Reset to Built-in? This deletes the User Profile and its Sounds.", 15));
+        _prompt.Children.Add(Row(Button("Cancel", () =>
         {
-            var problems = draft.ResetToBuiltIn();
-            if (problems.Count == 0)
-                refresh();
+            _prompt.IsVisible = false;
+            _reopen.IsVisible = false;
+            _errors.Text = "";
+            if (_draft.HasConflict)
+                _refresh();
+        }), Button("Reset", () =>
+        {
+            var problems = _draft.ResetToBuiltIn();
+            if (problems.Count == 0 || store.Game.IsBuiltIn)
+                reportReset(problems);
             else
-                errors.Text = string.Join("\n", problems);
-        })));
-        prompt.Children.Add(errors);
-        top.Children.Add(prompt);
+            {
+                _errors.Text = string.Join("\n", problems);
+                _reopen.IsVisible = _draft.HasConflict;
+            }
+        }), _reopen));
+        _prompt.Children.Add(_errors);
+        top.Children.Add(_prompt);
+    }
+
+    public void ProfileChanged()
+    {
+        if (_prompt.IsVisible && _draft.HasConflict)
+        {
+            _errors.Text = "The Profile changed on disk. Reopen it before resetting.";
+            _reopen.IsVisible = true;
+            return;
+        }
+        _refresh();
     }
 
     public void ActivateLink(LinkActivity activity)
@@ -100,7 +129,8 @@ internal sealed class ControllerPage : DockPanel
         var row = _rows.FirstOrDefault(row => row.Link == activity.Link);
         if (row is null)
             return;
-        _active[row] = Environment.TickCount64 + (row.Event.IsMoment ? 350 : 900);
+        var until = Environment.TickCount64 + (row.Event.IsMoment ? 350 : 900);
+        _active[row] = (until, LinkRow.PartsFor(activity.Link, activity.Grips));
         Highlight();
         if (!_timer.IsEnabled)
             _timer.Start();
@@ -109,8 +139,8 @@ internal sealed class ControllerPage : DockPanel
     private void ExpireActivity()
     {
         var now = Environment.TickCount64;
-        foreach (var (row, until) in _active)
-            if (until <= now)
+        foreach (var (row, activity) in _active)
+            if (activity.Until <= now)
                 _active.Remove(row);
         if (_active.Count == 0)
             _timer.Stop();
@@ -122,9 +152,9 @@ internal sealed class ControllerPage : DockPanel
         var active = Part.None;
         foreach (var row in _rows)
         {
-            var lit = _active.ContainsKey(row);
+            var lit = _active.TryGetValue(row, out var activity);
             if (lit)
-                active |= row.Parts;
+                active |= activity.Parts;
             row.Background = lit ? LitRow : row == _selected ? Line : Brushes.Transparent;
         }
         _map.Highlight(_selected?.Parts ?? _filter, _filter, active);
@@ -159,7 +189,7 @@ internal sealed class ControllerPage : DockPanel
         else
         {
             _details.Children.Add(Text(_selected.Event.DisplayName, 22, bold: true));
-            foreach (var line in _selected.Description.Split('\n'))
+            foreach (var line in _selected.Description)
                 _details.Children.Add(Text(line, 16));
         }
     }

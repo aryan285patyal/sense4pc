@@ -6,7 +6,8 @@ To customize it, copy the game's JSON from `src/Sense4Pc.Engine/Profiles/` to
 Saving it applies it within a second. If it has a mistake, the App says where, and the last version that worked
 stays active. Choose **Reset to Built-in** on the controller page to remove the User Profile and its referenced WAV files.
 
-`profile.schema.json` next to it lets editors such as VS Code complete and check names and values.
+A manual copy only needs the game file. If you already have `profile.schema.json` next to it,
+editors such as VS Code can complete and check names and values.
 
 ```json
 {

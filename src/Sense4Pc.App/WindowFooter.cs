@@ -41,6 +41,8 @@ internal sealed class WindowFooter : StackPanel
             Button("Game Events", () =>
             {
                 _events.IsVisible = !_events.IsVisible;
+                if (_events.IsVisible && _log.Count > 0)
+                    _logView.ScrollIntoView(_log.Count - 1);
                 ShowReplay(_controllerPage);
             }));
         var bar = new DockPanel { Margin = new Thickness(20, 10) };

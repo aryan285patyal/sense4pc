@@ -124,6 +124,11 @@ public sealed class PageTests : IDisposable
         Click(window, "Cancel");
         Assert.True(File.Exists(store.UserProfilePath));
         Click(window, "Reset to Built-in");
+        File.AppendAllText(store.UserProfilePath, "\n");
+        Click(window, "Reset");
+        Assert.True(File.Exists(store.UserProfilePath));
+        Click(window, "Reopen Profile");
+        Click(window, "Reset to Built-in");
         Click(window, "Reset");
         Assert.False(File.Exists(store.UserProfilePath));
         Assert.Contains("Rifle fired", Text(window));

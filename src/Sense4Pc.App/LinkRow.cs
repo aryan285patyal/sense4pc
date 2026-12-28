@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Sense4Pc.Engine;
+using Sense4Pc.Device;
 using static Sense4Pc.App.PageStyle;
 
 namespace Sense4Pc.App;
@@ -11,8 +12,8 @@ internal sealed class LinkRow : Button
 {
     public DraftLink Link { get; }
     public LinkEvent Event { get; }
-    public Part Parts { get; private set; }
-    public string Description { get; }
+    public Part Parts { get; }
+    public IReadOnlyList<string> Description { get; }
 
     public LinkRow(DraftLink link, IReadOnlyDictionary<string, DraftEffect> effects, Action<LinkRow> choose)
     {
@@ -20,22 +21,25 @@ internal sealed class LinkRow : Button
         Event = ProfileCatalog.Events.Single(e => e.On == link.On && e.Weapon == link.Weapon);
         var outputs = new List<string>();
         var details = new List<string>();
+        var grips = link.Haptic is { } name
+            ? Enum.Parse<Grips>(effects[name].Values["grips"]?.GetValue<string>() ?? "both", ignoreCase: true)
+            : (Grips?)null;
+        Parts = PartsFor(link, grips);
         if (link.LeftTrigger is { } left)
-            Add(Part.L2, "L2", left);
+            Add("L2", left);
         if (link.RightTrigger is { } right)
-            Add(Part.R2, "R2", right);
+            Add("R2", right);
         if (link.Haptic is { } haptic)
         {
-            var grips = effects[haptic].Values["grips"]?.GetValue<string>();
-            if (grips == "left")
-                Add(Part.LeftGrip, "Left grip", haptic);
-            else if (grips == "right")
-                Add(Part.RightGrip, "Right grip", haptic);
-            else
-                Add(Part.LeftGrip | Part.RightGrip, "Both grips", haptic);
+            Add(grips switch
+            {
+                Grips.Left => "Left grip",
+                Grips.Right => "Right grip",
+                _ => "Both grips",
+            }, haptic);
         }
         var summary = string.Join("  ·  ", outputs);
-        Description = string.Join("\n", details);
+        Description = details;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Padding = new Thickness(12, 8);
@@ -47,23 +51,42 @@ internal sealed class LinkRow : Button
         };
         Click += (_, _) => choose(this);
 
-        void Add(Part parts, string label, string name)
+        void Add(string label, string name)
         {
-            Parts |= parts;
             var effect = effects[name];
             outputs.Add($"{label}  ·  {name}");
             var value = effect.Values;
+            var strength = value["strength"] is System.Text.Json.Nodes.JsonObject map
+                ? $"{map["out"]![0]}–{map["out"]![1]} with {map["from"]}"
+                : $"{value["strength"]} of 8";
             var description = effect.Type switch
             {
-                "automatic" => $"Automatic\n{value["rpm"]} RPM",
-                "weapon" => $"Gun click  ·  Strength {value["strength"]} of 8",
-                "resistance" => $"Resistance  ·  Strength {value["strength"]} of 8",
+                "automatic" => "Automatic",
+                "weapon" => $"Gun click  ·  Strength {strength}",
+                "resistance" => $"Resistance  ·  Strength {strength}",
                 "pulse" => $"Pulse  ·  {value["frequency"]} Hz  ·  {value["durationMs"]} ms",
                 "continuous" => "Continuous",
                 "sound" => $"Sound  ·  {value["file"]}",
                 _ => "Off",
             };
-            details.Add($"{label}  ·  {name}\n{description}");
+            details.Add($"{label}  ·  {name}");
+            details.Add(description);
+            if (effect.Type == "automatic")
+                details.Add($"{value["rpm"]} RPM");
         }
+    }
+
+    public static Part PartsFor(DraftLink link, Grips? grips)
+    {
+        var parts = Part.None;
+        if (link.LeftTrigger != null)
+            parts |= Part.L2;
+        if (link.RightTrigger != null)
+            parts |= Part.R2;
+        if (grips?.HasFlag(Grips.Left) == true)
+            parts |= Part.LeftGrip;
+        if (grips?.HasFlag(Grips.Right) == true)
+            parts |= Part.RightGrip;
+        return parts;
     }
 }

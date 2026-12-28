@@ -12,6 +12,7 @@ internal sealed class GamePages : ContentControl
 {
     private IReadOnlyList<ProfileStore> _stores = [];
     private ProfileStore? _selected;
+    private IReadOnlyList<string> _resetWarnings = [];
     private static StackPanel GameList() => new() { MaxWidth = 720, Spacing = 16, Margin = new Thickness(32, 58) };
 
     public GamePages()
@@ -38,13 +39,20 @@ internal sealed class GamePages : ContentControl
                     page.ActivateLink(activity);
             });
         foreach (var store in stores)
-            store.Changed += _ => Dispatcher.UIThread.Post(Refresh);
+            store.Changed += _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (_selected == null)
+                    Refresh();
+                else if (store == _selected && Content is ControllerPage page)
+                    page.ProfileChanged();
+            });
         Open(null);
     }
 
     private void Open(ProfileStore? store)
     {
         _selected = store;
+        _resetWarnings = [];
         PageChanged?.Invoke(store != null);
         Refresh();
     }
@@ -53,7 +61,11 @@ internal sealed class GamePages : ContentControl
     {
         if (_selected is { } store)
         {
-            Content = new ControllerPage(store, () => Open(null), Refresh);
+            Content = new ControllerPage(store, () => Open(null), Refresh, _resetWarnings, problems =>
+            {
+                _resetWarnings = problems;
+                Refresh();
+            });
             return;
         }
 

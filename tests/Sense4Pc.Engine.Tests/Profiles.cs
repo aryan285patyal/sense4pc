@@ -1,8 +1,12 @@
+using Sense4Pc.Device;
+
 namespace Sense4Pc.Engine.Tests;
 
 /// <summary>Profiles for tests.</summary>
 internal static class Profiles
 {
+    public static TriggerEffect.Automatic Rifle { get; } = new(80, 152, 80, 255, 255, 600);
+
     public static Profile Gta => Profile.BuiltIn("gta-v-enhanced");
 
     /// <summary>A valid Profile with the given <paramref name="effects"/> and <paramref name="links"/>.</summary>

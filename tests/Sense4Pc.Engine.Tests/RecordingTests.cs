@@ -19,7 +19,7 @@ public class RecordingTests
         Assert.Equal(
             [
                 (Trigger.Right, new TriggerEffect.Weapon(Start: 4, End: 6, Strength: 6)),
-                (Trigger.Right, new TriggerEffect.Resistance(Position: 3, Strength: 4)),
+                (Trigger.Right, Profiles.Rifle.HardPoint),
                 (Trigger.Right, TriggerEffect.Off),
             ],
             controller.TriggerWrites);

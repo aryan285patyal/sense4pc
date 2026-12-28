@@ -5,14 +5,15 @@ namespace Sense4Pc.Device.Linux;
 /// <summary>
 /// The Linux <see cref="IController"/>: finds a USB DualSense among <c>/dev/hidraw*</c> and writes
 /// HID output reports to it. Haptics go through <see cref="LinuxHapticOutput"/> instead.
-/// It only writes and never grabs the device, so the game and Steam Input keep reading it (ADR 0001).
+/// It reads trigger positions and never grabs the device, so the game and Steam Input keep reading it (ADR 0001).
 /// </summary>
 /// <remarks>
 /// Without root, opening the hidraw node needs the udev rule in <c>packaging/linux</c>; see
 /// <c>docs/install/linux.md</c>.
 /// </remarks>
-public sealed class HidrawController : IController, IDisposable
+public sealed partial class HidrawController : IController, IDisposable
 {
+    private const string Unplugged = "Controller unplugged; looking for a USB DualSense…";
     private const string UsbBus = "0003";
     private const string SysClassHidraw = "/sys/class/hidraw";
     private const string DevDirectory = "/dev";
@@ -53,10 +54,12 @@ public sealed class HidrawController : IController, IDisposable
 
     private void Write(byte[] report)
     {
+        SafeFileHandle handle;
         lock (_lock)
         {
             if (_handle is null)
                 return;
+            handle = _handle;
             try
             {
                 // hidraw is not seekable, so the offset is ignored.
@@ -68,7 +71,7 @@ public sealed class HidrawController : IController, IDisposable
                 // Unplugged between polls; fall through to disconnect.
             }
         }
-        Disconnect("Controller stopped responding; looking for it again…");
+        HandleIoFailure(handle);
     }
 
     private void Poll()
@@ -89,7 +92,7 @@ public sealed class HidrawController : IController, IDisposable
             lock (_lock) current = _devicePath;
 
             if (current is not null && found != current)
-                Disconnect("Controller unplugged; looking for a USB DualSense…");
+                Disconnect(Unplugged);
             if (found is not null && found != current)
                 Connect(found);
             if (found is null && current is null)
@@ -135,7 +138,7 @@ public sealed class HidrawController : IController, IDisposable
         SafeFileHandle handle;
         try
         {
-            handle = File.OpenHandle(devicePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+            handle = File.OpenHandle(devicePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
         }
         catch (UnauthorizedAccessException)
         {
@@ -157,24 +160,42 @@ public sealed class HidrawController : IController, IDisposable
             }
             _handle = handle;
             _devicePath = devicePath;
+            SetStatus($"Connected: DualSense over USB ({devicePath})");
+            Notify(() => ConnectionChanged?.Invoke(true));
         }
-        SetStatus($"Connected: DualSense over USB ({devicePath})");
-        ConnectionChanged?.Invoke(true);
+        new Thread(() => ReadInput(handle)) { IsBackground = true, Name = "DualSense input" }.Start();
+    }
+
+    private void HandleIoFailure(SafeFileHandle handle)
+    {
+        // A hang-up or failed write can arrive before the next device search.
+        lock (_lock)
+        {
+            if (_handle != handle)
+                return;
+            var entry = Path.Combine(_sysClassHidraw, Path.GetFileName(_devicePath!), "device", "uevent");
+            var status = File.Exists(entry) ? "Controller stopped responding; looking for it again…" : Unplugged;
+            Disconnect(status);
+        }
     }
 
     private void Disconnect(string status)
     {
-        bool wasConnected;
+        bool hadPositions;
         lock (_lock)
         {
-            wasConnected = _handle is not null;
+            if (_handle is null)
+                return;
+            hadPositions = _positions.HasValue;
+            _positions = null;
             _handle?.Dispose();
             _handle = null;
             _devicePath = null;
+            SetStatus(status);
+            if (hadPositions)
+                Notify(() => PositionsChanged?.Invoke(null));
+            Notify(() => ConnectionChanged?.Invoke(false));
         }
-        SetStatus(status);
-        if (wasConnected)
-            ConnectionChanged?.Invoke(false);
     }
 
     private void SetStatus(string status)
@@ -184,8 +205,39 @@ public sealed class HidrawController : IController, IDisposable
             if (status == _status)
                 return;
             _status = status;
+            Notify(() => StatusChanged?.Invoke(status));
         }
-        StatusChanged?.Invoke(status);
+    }
+
+    // Queue under the state lock so notifications keep their order across input, polling
+    // and failed writes. Never call the Engine while holding the controller lock.
+    private readonly Queue<Action> _notifications = new();
+    private bool _notifying;
+
+    private void Notify(Action notification)
+    {
+        _notifications.Enqueue(notification);
+        if (_notifying)
+            return;
+        _notifying = true;
+        ThreadPool.QueueUserWorkItem(_ => DeliverNotifications());
+    }
+
+    private void DeliverNotifications()
+    {
+        while (true)
+        {
+            Action notification;
+            lock (_lock)
+            {
+                if (!_notifications.TryDequeue(out notification!))
+                {
+                    _notifying = false;
+                    return;
+                }
+            }
+            notification();
+        }
     }
 
     public void Dispose()
@@ -193,8 +245,10 @@ public sealed class HidrawController : IController, IDisposable
         lock (_lock)
         {
             _disposed = true;
+            _notifications.Clear();
             _handle?.Dispose();
             _handle = null;
+            _positions = null;
         }
         _poll.Dispose();
     }

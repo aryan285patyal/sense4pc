@@ -39,6 +39,21 @@ public static class DualSenseOutputReport
     {
         switch (effect)
         {
+            case TriggerEffect.Automatic automatic:
+                WriteEffect(automatic.HardPoint, target);
+                break;
+            case TriggerEffect.RawWeapon hard:
+                target[0] = 0x02;
+                target[1] = hard.Start;
+                target[2] = hard.End;
+                target[3] = hard.Strength;
+                break;
+            case TriggerEffect.RawVibration ticks:
+                target[0] = 0x06;
+                target[1] = ticks.Hertz;
+                target[2] = ticks.Strength;
+                target[3] = ticks.Start;
+                break;
             case TriggerEffect.Resistance resistance:
             {
                 // Each zone from Position onward is active, with a 3-bit strength per zone.

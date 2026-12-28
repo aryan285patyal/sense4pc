@@ -115,7 +115,7 @@ flowchart LR
 
 Solid lines work today; dotted lines are in progress. The adapter only reports what happened in the game, and the Profile decides how it feels.
 
-- **It doesn't take over your controller.** The game and Steam read it as usual, and sense-4-pc only sends effects to it ([ADR 0001](docs/adr/0001-overlay-not-exclusive-controller-owner.md)).
+- **It doesn't take over your controller.** The game and Steam read it as usual. sense-4-pc reads how far you pull L2 and R2 and sends effects to the controller ([ADR 0001](docs/adr/0001-overlay-not-exclusive-controller-owner.md)).
 - **It stays out of online play.** Adapters never run in a session protected by anti-cheat, so GTA support is for story mode only ([ADR 0003](docs/adr/0003-no-adapters-in-anti-cheat-sessions.md)).
 
 ## Development

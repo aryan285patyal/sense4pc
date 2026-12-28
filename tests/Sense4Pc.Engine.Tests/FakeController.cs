@@ -13,6 +13,18 @@ internal sealed class FakeController(bool connected = true) : IController
 
     public event Action<bool>? ConnectionChanged;
 
+    public TriggerPositions? Positions { get; private set; }
+    public event Action<TriggerPositions?>? PositionsChanged;
+
+    public void Move(byte left, byte right)
+    {
+        var next = new TriggerPositions(left, right);
+        if (next == Positions)
+            return;
+        Positions = next;
+        PositionsChanged?.Invoke(Positions);
+    }
+
     public string Status => IsConnected ? "Connected" : "Disconnected";
 
     public event Action<string>? StatusChanged { add { } remove { } }
@@ -28,6 +40,11 @@ internal sealed class FakeController(bool connected = true) : IController
     public void Plug(bool connected)
     {
         IsConnected = connected;
+        if (!connected && Positions != null)
+        {
+            Positions = null;
+            PositionsChanged?.Invoke(null);
+        }
         ConnectionChanged?.Invoke(connected);
     }
 }

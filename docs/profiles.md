@@ -36,9 +36,28 @@ Each has a name of your choice, and several Links can use the same one.
 | `off` | trigger | none: no resistance |
 | `resistance` | trigger | `position` 0-9 (where it starts), `strength` 1-8 |
 | `weapon` | trigger | `start` 2-7, `end` 3-8 (after `start`), `strength` 1-8: gives way with a click |
+| `automatic` | trigger | `start`, `end`, `tickStart`, `hardStrength`, `tickStrength`, `rpm` (see below) |
 | `pulse` | haptic, Moments | `frequency` 10-1000 Hz, `amplitude` 0-1, `attackMs`, `releaseMs`, `durationMs` (up to 5000) |
 | `sound` | haptic, Moments | `file`: a WAV file in the Profile's folder, up to 10 seconds, mono or stereo (left and right grip); `volume` 0-1, optional |
 | `continuous` | haptic, States | `frequency` 10-1000 Hz, `amplitude` 0-1: plays for as long as the game keeps sending the State |
+
+**Automatic.** The GTA rifle uses these settings.
+
+```json
+{ "type": "automatic", "start": 80, "end": 152, "tickStart": 80,
+  "hardStrength": 255, "tickStrength": 255, "rpm": 600 }
+```
+
+All six values are integers. Positions use the full travel from 0 to 255. The trigger moves freely
+until the hard point at `start` (1–246). Its `end` (2–247) must be greater than `start`.
+`end` sets where ticking begins. Pull past `end + 8` to start ticking and ease back to `end` or
+below to restore the hard point. Between the thresholds the previous mode holds.
+`tickStart` only positions the vibration in tick mode. It must be from 1 through `end` so you
+feel the ticks as soon as the mode switches. Both strengths run from 1 to 255.
+`rpm` runs from 300 to 1200 in steps of 60.
+The controller ticks once per 60 RPM each second, so 600 RPM gives 10 ticks per second.
+The finger controls the ticks, even with an empty magazine. The rate limits are provisional
+pending a check by hand. A User Profile keeps its existing rifle settings until edited or reset.
 
 Every haptic Effect also takes `grips`: `left`, `right` or `both` (the default). A stereo `sound` in one Grip plays only that
 Grip's channel.

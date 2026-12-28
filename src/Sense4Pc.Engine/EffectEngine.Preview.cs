@@ -17,7 +17,7 @@ public sealed partial class EffectEngine
             if (_previews.GetValueOrDefault(trigger) != effect)
             {
                 _previews[trigger] = effect;
-                _controller.SetTrigger(trigger, effect);
+                ApplyTrigger(trigger, effect);
                 if (!_controller.IsConnected)
                     return _controller.Status;
             }
@@ -30,7 +30,7 @@ public sealed partial class EffectEngine
         lock (_lock)
         {
             if (_previews.Remove(trigger))
-                _controller.SetTrigger(trigger, _triggers.GetValueOrDefault(trigger) ?? TriggerEffect.Off);
+                ApplyTrigger(trigger, _triggers.GetValueOrDefault(trigger) ?? TriggerEffect.Off);
         }
     }
 

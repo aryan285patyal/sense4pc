@@ -10,4 +10,11 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Sense4Pc.Contracts/Sense4Pc.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Linux'))">
+    <Compile Remove="GtaAdapterTests.cs" />
+  </ItemGroup>
+  <Target Name="BuildGtaFrames" BeforeTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          Inputs="GtaFrames.cpp;../../src/Sense4Pc.Adapter.Gta/StateReporter.h" Outputs="$(TargetDir)gta-frames">
+    <Exec Command="g++ -std=c++17 -Wall -Wextra -Werror -I../../src/Sense4Pc.Adapter.Gta GtaFrames.cpp -o &quot;$(TargetDir)gta-frames&quot;" />
+  </Target>
 </Project>

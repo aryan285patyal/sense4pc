@@ -214,8 +214,10 @@ Keep one draft per editor and call its methods serially.
 
 - `store.Game` returns a `ProfileGame` with `Id`, `DisplayName`, `IsBuiltIn` and nullable
   `LastChangedUtc` (user file modification time, including a broken file, or null for the Built-in).
+  Here `IsBuiltIn` means there is no User Profile on disk. Use `Current` for the active Profile.
   Create a store for each ID in `ProfileStore.SupportedGames` (a list of strings).
-- `store.OpenDraft()` returns a `ProfileDraft` from the last working Profile. Reopen to revert.
+- `store.OpenDraft()` returns a `ProfileDraft` from the latest valid file, falling back to
+  the active Profile if the file is broken. Reopen to revert.
   `IsDirty` tracks edits since opening or saving. Check `HasConflict` on `Changed` and before
   discarding edits. It compares the actual file contents with the draft's base, including creation
   and deletion. An unreadable file or a broken Profile also blocks saving.

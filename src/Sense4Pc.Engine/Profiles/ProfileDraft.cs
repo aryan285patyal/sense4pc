@@ -10,17 +10,17 @@ public sealed partial class ProfileDraft
 {
     private readonly ProfileStore _store;
     private JsonObject _root;
-    private string? _source;
+    private string? _baseJson;
     private JsonObject Entries => _root["effects"]!.AsObject();
 
-    internal ProfileDraft(ProfileStore store, Profile profile, string? source)
+    internal ProfileDraft(ProfileStore store, Profile profile, string? baseJson)
     {
         _store = store;
         _root = profile.Source.DeepClone().AsObject();
-        _source = source;
+        _baseJson = baseJson;
     }
 
-    public bool HasConflict => _store.HasConflict(_source);
+    public bool HasConflict => _store.HasConflict(_baseJson);
 
     public bool IsDirty { get; private set; }
 
@@ -29,16 +29,25 @@ public sealed partial class ProfileDraft
         var values = entry.Value!.DeepClone().AsObject();
         var type = values["type"]!.GetValue<string>();
         values.Remove("type");
-        return new DraftEffect(entry.Key, type, values, type != "continuous");
+        return new DraftEffect(entry.Key, type, values, IsEditable(type));
     }).ToArray();
 
     public IReadOnlyList<string> Save()
     {
-        var json = _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        var errors = _store.SaveDraft(_source, json);
+        string json;
+        try
+        {
+            json = _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (Exception ex) when (ex is ArgumentException or JsonException or InvalidOperationException)
+        {
+            return ["The Profile contains a setting that can't be saved. Check the values and use finite numbers."];
+        }
+
+        var errors = _store.SaveDraft(_baseJson, json);
         if (errors.Count == 0)
         {
-            _source = json;
+            _baseJson = json;
             IsDirty = false;
         }
         return errors;
@@ -46,10 +55,10 @@ public sealed partial class ProfileDraft
 
     public IReadOnlyList<string> ResetToBuiltIn()
     {
-        var errors = _store.ResetDraft(_source, out var builtIn);
+        var errors = _store.ResetDraft(_baseJson, out var builtIn);
         if (builtIn != null)
         {
-            _source = null;
+            _baseJson = null;
             _root = builtIn.Source.DeepClone().AsObject();
             IsDirty = false;
         }

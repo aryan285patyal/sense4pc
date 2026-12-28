@@ -57,27 +57,32 @@ public sealed partial class ProfileStore
                     return result.Errors;
 
                 Directory.CreateDirectory(_folder);
-                File.WriteAllText(Path.Combine(_folder, SchemaFile), ProfileSchema.Json);
-                var temporary = Path.Combine(_folder, Path.GetRandomFileName());
-                var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
-                try
-                {
-                    using (var writer = new StreamWriter(file))
-                        writer.Write(json);
-                    if (ReadUserProfile() != source)
-                        return Conflict;
-                    File.Move(temporary, UserProfilePath, overwrite: source != null);
-                    return [];
-                }
-                finally
-                {
-                    File.Delete(temporary);
-                }
+                WriteAtomically(Path.Combine(_folder, SchemaFile), ProfileSchema.Json);
+                return WriteAtomically(UserProfilePath, json, checkProfile: true, source: source) ? [] : Conflict;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return [$"Can't save the Profile: {ex.Message}"];
             }
+        }
+    }
+
+    private bool WriteAtomically(string path, string text, bool checkProfile = false, string? source = null)
+    {
+        var temporary = Path.Combine(_folder, Path.GetRandomFileName());
+        var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
+        try
+        {
+            using (var writer = new StreamWriter(file))
+                writer.Write(text);
+            if (checkProfile && ReadUserProfile() != source)
+                return false;
+            File.Move(temporary, path, overwrite: !checkProfile || source != null);
+            return true;
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 
@@ -97,10 +102,8 @@ public sealed partial class ProfileStore
                     return [];
                 }
 
-                var result = Profile.Parse(source, _folder);
-                if (result.Profile is not { } profile)
-                    return result.Errors;
-                var sounds = profile.Source["effects"]!.AsObject().Select(entry => entry.Value)
+                // The base was validated when opened or saved. A Sound may have gone missing since then.
+                var sounds = ProfileReader.ParseJson(source)!["effects"]!.AsObject().Select(entry => entry.Value)
                     .Where(effect => effect!["type"]!.GetValue<string>() == "sound")
                     .Select(effect => effect!["file"]!.GetValue<string>())
                     .Distinct().ToArray();

@@ -11,6 +11,8 @@ internal sealed class ProfileReader(string folder)
     // People edit these by hand.
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false };
 
+    internal static JsonNode? ParseJson(string json) => JsonNode.Parse(json, documentOptions: Lenient);
+
     private readonly List<string> _errors = [];
     private readonly Dictionary<string, HapticEffect> _sounds = [];
 
@@ -36,7 +38,7 @@ internal sealed class ProfileReader(string folder)
         JsonNode? node;
         try
         {
-            node = JsonNode.Parse(json, documentOptions: Lenient);
+            node = ParseJson(json);
         }
         catch (JsonException ex)
         {

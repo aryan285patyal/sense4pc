@@ -89,7 +89,7 @@ public static class ProfileSchema
         };
     }
 
-    private static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
+    internal static JsonObject Effect() => OneOfKind("type", allRequired: true, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
     {
         ["off"] = new(),
         ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
@@ -184,7 +184,7 @@ public static class ProfileSchema
 
     private static JsonObject Number(double min, double max) => new() { ["type"] = "number", ["minimum"] = min, ["maximum"] = max };
 
-    private static JsonObject Whole(int min, int max) => new() { ["type"] = "integer", ["minimum"] = min, ["maximum"] = max };
+    private static JsonObject Whole(double min, double max) => new() { ["type"] = "integer", ["minimum"] = min, ["maximum"] = max };
 
     private static JsonArray Array(params string[] values) => new([.. values.Select(value => (JsonNode)value)]);
 }

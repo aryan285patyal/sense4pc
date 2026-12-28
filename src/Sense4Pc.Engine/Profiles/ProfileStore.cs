@@ -28,7 +28,7 @@ public sealed partial class ProfileStore : IDisposable
     private readonly Lock _lock = new();
     private readonly Timer _poll;
     /// <summary>What the files looked like when last loaded, and at the last look.</summary>
-    private string _loaded, _seen;
+    private (string? Profile, string Sounds) _loaded, _seen;
     private bool _disposed;
 
     /// <summary>Loads the Profile. Never throws for problems with the user's files: see <see cref="Current"/>.</summary>
@@ -67,7 +67,7 @@ public sealed partial class ProfileStore : IDisposable
         lock (_lock)
         {
             Directory.CreateDirectory(_folder);
-            File.WriteAllText(Path.Combine(_folder, SchemaFile), ProfileSchema.Json);
+            WriteAtomically(Path.Combine(_folder, SchemaFile), ProfileSchema.Json);
             if (!File.Exists(UserProfilePath))
                 File.WriteAllText(UserProfilePath, Profile.BuiltInJson(_game));
         }
@@ -88,7 +88,7 @@ public sealed partial class ProfileStore : IDisposable
         try
         {
             if (File.Exists(path) && File.ReadAllText(path) != ProfileSchema.Json)
-                File.WriteAllText(path, ProfileSchema.Json);
+                WriteAtomically(path, ProfileSchema.Json);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -130,16 +130,26 @@ public sealed partial class ProfileStore : IDisposable
     }
 
     /// <summary>Changes whenever the User Profile or a Sound does.</summary>
-    private string Look()
+    private (string? Profile, string Sounds) Look()
     {
         try
         {
-            return string.Join('\n', Files().Order(StringComparer.Ordinal).Select(path =>
+            return (ReadUserProfile(), LookForSounds());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    private string LookForSounds()
+    {
+        try
+        {
+            return string.Join('\n', SoundFiles().Order(StringComparer.Ordinal).Select(path =>
             {
                 var file = new FileInfo(path);
                 file = file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? file;
-                if (path == UserProfilePath && file.Exists)
-                    return $"{path} {file.LastWriteTimeUtc.Ticks} {File.ReadAllText(path)}";
                 return $"{path} {(file.Exists ? $"{file.LastWriteTimeUtc.Ticks} {file.Length}" : "missing")}";
             }));
         }
@@ -149,12 +159,12 @@ public sealed partial class ProfileStore : IDisposable
         }
     }
 
-    private IEnumerable<string> Files()
+    private IEnumerable<string> SoundFiles()
     {
         try
         {
             return Directory.GetFiles(_folder, "*", AllFiles)
-                .Where(path => path == UserProfilePath || path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
+                .Where(path => path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
         }
         catch (DirectoryNotFoundException) when (!File.Exists(_folder))
         {
@@ -164,14 +174,12 @@ public sealed partial class ProfileStore : IDisposable
 
     private ProfileStatus Load()
     {
-        string json;
+        string? json;
         try
         {
-            if (!Files().Contains(UserProfilePath))
-            {
+            json = ReadUserProfile();
+            if (json is null)
                 return new ProfileStatus(_builtIn, IsBuiltIn: true, []);
-            }
-            json = File.ReadAllText(UserProfilePath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -22,6 +22,8 @@ public sealed record DraftLink(string On, string? Weapon = null, string? LeftTri
         return row;
     }
 
+    internal bool Matches(string on, string? weapon) => On == on && Weapon == weapon;
+
     internal bool Empty => LeftTrigger is null && RightTrigger is null && Haptic is null;
 }
 
@@ -30,7 +32,10 @@ public sealed partial class ProfileDraft
     private JsonArray Rows => _root["links"]!.AsArray();
     public IReadOnlyList<DraftLink> Links => Rows.Select(row => DraftLink.Read(row!)).ToArray();
 
-    private bool Locked(string? name) => name != null && Entries[name]?["type"]?.GetValue<string>() == "continuous";
+    private static bool IsEditable(string type) => type != "continuous";
+
+    private bool Locked(string? name) =>
+        name != null && Entries[name] is { } effect && !IsEditable(effect["type"]!.GetValue<string>());
 
     private string? CheckName(string name)
     {
@@ -54,7 +59,7 @@ public sealed partial class ProfileDraft
 
     private string? SetEffect(string name, string type, JsonObject values)
     {
-        if (type == "continuous")
+        if (!IsEditable(type))
             return "Continuous Effects are read-only.";
         if (!ProfileCatalog.Settings.ContainsKey(type))
             return $"Unknown Effect type '{type}'.";
@@ -133,16 +138,16 @@ public sealed partial class ProfileDraft
             return "There is no Link at that index.";
         if (link.Empty)
             return "Choose at least one Effect for the Link.";
-        if (!ProfileCatalog.Events.Any(e => e.On == link.On && e.Weapon == link.Weapon))
+        if (!ProfileCatalog.Events.Any(e => link.Matches(e.On, e.Weapon)))
             return "Choose a supported Game Event.";
         foreach (var name in new[] { link.LeftTrigger, link.RightTrigger, link.Haptic })
             if (name != null && !Entries.ContainsKey(name))
                 return $"There is no Effect named '{name}'.";
         var previous = index is int i ? links[i] : null;
         if ((Locked(previous?.Haptic) || Locked(link.Haptic)) &&
-            (previous is null || previous.Haptic != link.Haptic || previous.On != link.On || previous.Weapon != link.Weapon))
+            (previous is null || previous.Haptic != link.Haptic || !link.Matches(previous.On, previous.Weapon)))
             return "Continuous assignments are read-only.";
-        if (links.Index().Any(pair => pair.Index != index && pair.Item.On == link.On && pair.Item.Weapon == link.Weapon))
+        if (links.Index().Any(pair => pair.Index != index && link.Matches(pair.Item.On, pair.Item.Weapon)))
             return "There is already a Link for that Game Event.";
         if (index is int at)
             Rows[at] = link.Write();

@@ -50,7 +50,7 @@ public static class ProfileCatalog
     }
 
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, SettingRange>> Settings { get; } =
-        JsonNode.Parse(ProfileSchema.Json)!["properties"]!["effects"]!["additionalProperties"]!["allOf"]!.AsArray().ToDictionary(
+        ProfileSchema.Effect()["allOf"]!.AsArray().ToDictionary(
             alternative => alternative!["then"]!["properties"]!["type"]!["const"]!.GetValue<string>(),
             alternative => Ranges(alternative!["then"]!));
 

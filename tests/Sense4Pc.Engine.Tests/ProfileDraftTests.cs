@@ -150,4 +150,41 @@ public sealed class ProfileDraftTests : IDisposable
         Assert.False(draft.HasConflict);
         Assert.DoesNotContain(draft.Effects, e => e.Name == "shot");
     }
+
+    [Fact]
+    public void Invalid_numeric_input_returns_an_error_instead_of_throwing()
+    {
+        var draft = _store.OpenDraft();
+        Assert.Null(draft.ChangeEffect("pistol-trigger", "resistance", new JsonObject { ["position"] = 0, ["strength"] = double.NaN }));
+        Assert.NotEmpty(draft.Save());
+        Assert.True(draft.IsDirty);
+        Assert.False(File.Exists(_store.UserProfilePath));
+    }
+
+    [Fact]
+    public void Reset_still_works_when_a_saved_sound_has_disappeared()
+    {
+        var path = Path.Combine(_folder.Path, "shot.wav");
+        File.WriteAllBytes(path, Convert.FromHexString("524946462600000057415645666D7420100000000100010080BB0000007701000200100064617461020000000100"));
+        var draft = _store.OpenDraft();
+        Assert.Null(draft.AddEffect("shot", "sound", new JsonObject { ["file"] = "shot.wav" }));
+        Assert.Empty(draft.Save());
+        File.Delete(path);
+        Assert.Empty(draft.ResetToBuiltIn());
+        Assert.False(File.Exists(_store.UserProfilePath));
+    }
+
+    [Fact]
+    public void A_schema_symlink_cannot_overwrite_the_user_profile()
+    {
+        var draft = _store.OpenDraft();
+        Assert.Empty(draft.Save());
+        var schema = Path.Combine(_folder.Path, "profile.schema.json");
+        File.Delete(schema);
+        File.CreateSymbolicLink(schema, _store.UserProfilePath);
+        Assert.Null(draft.DeleteEffect("pistol-shot"));
+        Assert.Empty(draft.Save());
+        Assert.DoesNotContain(_store.OpenDraft().Effects, e => e.Name == "pistol-shot");
+        Assert.Null(new FileInfo(schema).LinkTarget);
+    }
 }

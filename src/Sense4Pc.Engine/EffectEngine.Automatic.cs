@@ -17,24 +17,18 @@ public sealed partial class EffectEngine
             {
                 var effect = _previews.GetValueOrDefault(trigger) ?? _triggers.GetValueOrDefault(trigger);
                 if (effect is TriggerEffect.Automatic automatic)
-                    ApplyTrigger(trigger, automatic);
+                    ApplyTrigger(trigger, automatic, positions.Value);
             }
         }
     }
 
-    private void ApplyTrigger(Trigger trigger, TriggerEffect effect)
+    private void ApplyTrigger(Trigger trigger, TriggerEffect effect, TriggerPositions? sample = null)
     {
         if (!_controller.IsConnected)
             return;
         var previous = _applied.GetValueOrDefault(trigger);
         if (effect is TriggerEffect.Automatic automatic)
-        {
-            var position = _controller.Positions?.For(trigger) ?? 0;
-            // Hold the previous mode in the gap. A fresh Effect starts at the hard point.
-            var ticking = position > automatic.End + TriggerEffect.Automatic.Margin ||
-                (position > automatic.End && previous == automatic.Ticks);
-            effect = ticking ? automatic.Ticks : automatic.HardPoint;
-        }
+            effect = automatic.At((sample ?? _controller.Positions)?.For(trigger) ?? 0, previous);
         if (effect == previous)
             return;
         _applied[trigger] = effect;

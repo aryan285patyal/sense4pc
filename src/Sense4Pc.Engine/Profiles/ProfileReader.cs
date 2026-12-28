@@ -84,7 +84,7 @@ internal sealed class ProfileReader(string folder)
 
         switch (TypeOf(effect))
         {
-            case "automatic" or "weapon" when Whole(effect, "end") <= Whole(effect, "start"):
+            case "weapon" when Whole(effect, "end") <= Whole(effect, "start"):
                 throw new ProfileException("end must be after start");
             case "sound":
                 _sounds[name] = ReadSound(effect);

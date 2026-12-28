@@ -22,7 +22,7 @@ public sealed class PreviewTests
         _engine.Handle(new EquippedWeapon(WeaponClass.Rifle));
         _engine.StopTryingTrigger(Trigger.Right);
         _engine.StopTryingTrigger(Trigger.Right);
-        Assert.Equal([(Trigger.Right, first), (Trigger.Right, second), (Trigger.Right, new TriggerEffect.Automatic(80, 152, 80, 255, 255, 600).HardPoint)],
+        Assert.Equal([(Trigger.Right, first), (Trigger.Right, second), (Trigger.Right, Profiles.Rifle.HardPoint)],
             _controller.TriggerWrites);
     }
 

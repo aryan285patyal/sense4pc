@@ -44,7 +44,7 @@ public sealed class AutomaticTests
     {
         var controller = new FakeController();
         var engine = new EffectEngine(controller, new FakeHapticOutput(), Profiles.Gta);
-        var rifle = new TriggerEffect.Automatic(80, 152, 80, 255, 255, 600);
+        var rifle = Profiles.Rifle;
         engine.Handle(new EquippedWeapon(WeaponClass.Rifle));
         foreach (var position in new byte[] { 160, 161, 159, 160, 153, 152, 159, 160 })
             controller.Move(0, position);
@@ -62,7 +62,7 @@ public sealed class AutomaticTests
         var profile = Profiles.Create("\"pull\":" + Settings, """{"on":"playerOnFoot","leftTrigger":"pull","rightTrigger":"pull"}""");
         var controller = new FakeController();
         var engine = new EffectEngine(controller, new FakeHapticOutput(), profile);
-        var automatic = new TriggerEffect.Automatic(80, 152, 80, 255, 255, 600);
+        var automatic = Profiles.Rifle;
         controller.Move(200, 0);
         engine.Handle(new PlayerOnFoot());
         controller.Move(200, 180);
@@ -88,7 +88,33 @@ public sealed class AutomaticTests
         Assert.Equal(preview.Ticks, controller.TriggerWrites.Last().Effect);
         controller.Move(0, 200);
         engine.StopTryingTrigger(Trigger.Right);
-        Assert.Equal(new TriggerEffect.Automatic(80, 152, 80, 255, 255, 600).Ticks, controller.TriggerWrites.Last().Effect);
+        Assert.Equal(Profiles.Rifle.Ticks, controller.TriggerWrites.Last().Effect);
         Assert.Equal(4, controller.TriggerWrites.Count);
+    }
+
+    [Fact]
+    public void Changing_the_rate_in_the_gap_keeps_the_trigger_ticking()
+    {
+        var controller = new FakeController();
+        var engine = new EffectEngine(controller, new FakeHapticOutput(), Profiles.Gta);
+        engine.Handle(new EquippedWeapon(WeaponClass.Rifle));
+        controller.Move(0, 161);
+        controller.Move(0, 159);
+        var revised = new TriggerEffect.Automatic(80, 152, 80, 255, 255, 900);
+        Assert.Null(engine.TryTrigger(Trigger.Right, revised));
+        Assert.Equal(revised.Ticks, controller.TriggerWrites.Last().Effect);
+    }
+
+    [Fact]
+    public void The_exported_schema_rejects_a_hard_point_that_ends_at_or_before_its_start()
+    {
+        var schema = Json.Schema.JsonSchema.FromText(ProfileSchema.Json);
+        var effect = JsonNode.Parse(Settings)!;
+        var json = JsonNode.Parse(Profiles.Json("\"pull\":" + effect, ""))!;
+        Assert.True(schema.Evaluate(json).IsValid);
+        json["effects"]!["pull"]!["end"] = 80;
+        Assert.False(schema.Evaluate(json).IsValid);
+        json["effects"]!["pull"]!["end"] = 79;
+        Assert.False(schema.Evaluate(json).IsValid);
     }
 }

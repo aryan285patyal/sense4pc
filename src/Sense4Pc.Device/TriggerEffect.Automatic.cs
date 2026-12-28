@@ -6,6 +6,7 @@ public abstract partial record TriggerEffect
     public sealed record Automatic : TriggerEffect
     {
         public const int Margin = 8;
+        public const int MaximumEnd = byte.MaxValue - Margin;
         public const int MinimumRpm = 300;
         public const int MaximumRpm = 1200;
         public const int RpmStep = 60;
@@ -14,7 +15,7 @@ public abstract partial record TriggerEffect
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(start, 1);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(end, start);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(end, byte.MaxValue - Margin);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(end, MaximumEnd);
             ArgumentOutOfRangeException.ThrowIfLessThan(tickStart, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(tickStart, byte.MaxValue - 1);
             ArgumentOutOfRangeException.ThrowIfLessThan(hardStrength, 1);
@@ -29,6 +30,14 @@ public abstract partial record TriggerEffect
             End = end;
             HardPoint = new RawWeapon((byte)start, (byte)end, (byte)hardStrength);
             Ticks = new RawVibration((byte)(rpm / RpmStep), (byte)tickStrength, (byte)tickStart);
+        }
+
+        public TriggerEffect At(byte position, TriggerEffect? previous)
+        {
+            // Changing speed or strength must preserve the current mode inside the gap.
+            return position > End + Margin || (position > End && previous is RawVibration)
+                ? Ticks
+                : HardPoint;
         }
 
         public int End { get; }

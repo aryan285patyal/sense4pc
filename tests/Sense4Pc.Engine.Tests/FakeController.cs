@@ -18,7 +18,10 @@ internal sealed class FakeController(bool connected = true) : IController
 
     public void Move(byte left, byte right)
     {
-        Positions = new TriggerPositions(left, right);
+        var next = new TriggerPositions(left, right);
+        if (next == Positions)
+            return;
+        Positions = next;
         PositionsChanged?.Invoke(Positions);
     }
 

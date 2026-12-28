@@ -47,7 +47,7 @@ once its cause is fixed.
 
 `IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
 
-### Trigger positions (planned in #11)
+### Trigger positions (PR #42)
 
 | Member on `IController` | Type | Meaning |
 |---|---|---|

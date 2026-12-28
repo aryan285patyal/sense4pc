@@ -2,7 +2,7 @@
 
 ## Controller access (udev rule)
 
-sense-4-pc writes trigger Effects to the DualSense through its `/dev/hidraw*` node. By default only
+sense-4-pc reads trigger positions and writes trigger Effects through the DualSense `/dev/hidraw*` node. By default only
 root can open that node. The udev rule in [`packaging/linux/70-sense4pc-dualsense.rules`](../../packaging/linux/70-sense4pc-dualsense.rules)
 tags USB DualSense and DualSense Edge controllers with `uaccess`, so whoever is logged in at the
 seat gets read/write access, with no extra group or root needed.

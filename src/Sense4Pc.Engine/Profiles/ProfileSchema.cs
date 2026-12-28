@@ -97,8 +97,8 @@ public static class ProfileSchema
         ["weapon"] = new() { ["start"] = Whole(2, 7), ["end"] = Whole(3, 8), ["strength"] = Setting(1, 8, mappedMin: 0) },
         ["automatic"] = new()
         {
-            ["start"] = Whole(1, byte.MaxValue - TriggerEffect.Automatic.Margin - 1),
-            ["end"] = Whole(2, byte.MaxValue - TriggerEffect.Automatic.Margin),
+            ["start"] = Whole(1, TriggerEffect.Automatic.MaximumEnd - 1),
+            ["end"] = Whole(2, TriggerEffect.Automatic.MaximumEnd),
             ["tickStart"] = Whole(1, byte.MaxValue - 1),
             ["hardStrength"] = Whole(1, byte.MaxValue),
             ["tickStrength"] = Whole(1, byte.MaxValue),
@@ -153,6 +153,14 @@ public static class ProfileSchema
         {
             var required = allRequired ? properties.Select(p => p.Key).Except(optional ?? []).ToArray() : [];
             properties[selector] = new JsonObject { ["const"] = kind };
+            var constraints = new JsonObject
+            {
+                ["required"] = Array(required),
+                ["additionalProperties"] = false,
+                ["properties"] = properties,
+            };
+            if (kind == "automatic")
+                constraints["allOf"] = HardPointOrder();
             alternatives.Add(new JsonObject
             {
                 ["if"] = new JsonObject
@@ -160,12 +168,7 @@ public static class ProfileSchema
                     ["required"] = Array(selector),
                     ["properties"] = new JsonObject { [selector] = new JsonObject { ["const"] = kind } },
                 },
-                ["then"] = new JsonObject
-                {
-                    ["required"] = Array(required),
-                    ["additionalProperties"] = false,
-                    ["properties"] = properties,
-                },
+                ["then"] = constraints,
             });
         }
         return new JsonObject
@@ -175,6 +178,22 @@ public static class ProfileSchema
             ["properties"] = new JsonObject { [selector] = new JsonObject { ["enum"] = Array([.. kinds.Keys]) } },
             ["allOf"] = alternatives,
         };
+    }
+
+    // JSON Schema has no comparison between sibling values. For each possible start,
+    // require the corresponding minimum end, even in an external editor.
+    private static JsonArray HardPointOrder()
+    {
+        var conditions = new JsonArray();
+        for (var start = 2; start < TriggerEffect.Automatic.MaximumEnd; start++)
+        {
+            conditions.Add(new JsonObject
+            {
+                ["if"] = new JsonObject { ["properties"] = new JsonObject { ["start"] = new JsonObject { ["const"] = start } } },
+                ["then"] = new JsonObject { ["properties"] = new JsonObject { ["end"] = new JsonObject { ["minimum"] = start + 1 } } },
+            });
+        }
+        return conditions;
     }
 
     /// <summary>A fixed number, or a mapping that follows a field of the Game Event.</summary>

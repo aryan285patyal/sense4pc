@@ -62,8 +62,8 @@ public sealed partial class HidrawController
             if (_handle != handle || _positions == sample)
                 return;
             _positions = sample;
+            Notify(() => PositionsChanged?.Invoke(sample));
         }
-        PositionsChanged?.Invoke(sample);
     }
 
     [StructLayout(LayoutKind.Sequential)]

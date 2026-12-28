@@ -159,9 +159,9 @@ public sealed partial class HidrawController : IController, IDisposable
             }
             _handle = handle;
             _devicePath = devicePath;
+            SetStatus($"Connected: DualSense over USB ({devicePath})");
+            Notify(() => ConnectionChanged?.Invoke(true));
         }
-        SetStatus($"Connected: DualSense over USB ({devicePath})");
-        ConnectionChanged?.Invoke(true);
         new Thread(() => ReadInput(handle)) { IsBackground = true, Name = "DualSense input" }.Start();
     }
 
@@ -177,11 +177,11 @@ public sealed partial class HidrawController : IController, IDisposable
             _handle?.Dispose();
             _handle = null;
             _devicePath = null;
+            SetStatus(status);
+            if (hadPositions)
+                Notify(() => PositionsChanged?.Invoke(null));
+            Notify(() => ConnectionChanged?.Invoke(false));
         }
-        SetStatus(status);
-        if (hadPositions)
-            PositionsChanged?.Invoke(null);
-        ConnectionChanged?.Invoke(false);
     }
 
     private void SetStatus(string status)
@@ -191,8 +191,39 @@ public sealed partial class HidrawController : IController, IDisposable
             if (status == _status)
                 return;
             _status = status;
+            Notify(() => StatusChanged?.Invoke(status));
         }
-        StatusChanged?.Invoke(status);
+    }
+
+    // Queue under the state lock so notifications keep their order across input, polling
+    // and failed writes. Never call the Engine while holding the controller lock.
+    private readonly Queue<Action> _notifications = new();
+    private bool _notifying;
+
+    private void Notify(Action notification)
+    {
+        _notifications.Enqueue(notification);
+        if (_notifying)
+            return;
+        _notifying = true;
+        ThreadPool.QueueUserWorkItem(_ => DeliverNotifications());
+    }
+
+    private void DeliverNotifications()
+    {
+        while (true)
+        {
+            Action notification;
+            lock (_lock)
+            {
+                if (!_notifications.TryDequeue(out notification!))
+                {
+                    _notifying = false;
+                    return;
+                }
+            }
+            notification();
+        }
     }
 
     public void Dispose()
@@ -200,6 +231,7 @@ public sealed partial class HidrawController : IController, IDisposable
         lock (_lock)
         {
             _disposed = true;
+            _notifications.Clear();
             _handle?.Dispose();
             _handle = null;
             _positions = null;

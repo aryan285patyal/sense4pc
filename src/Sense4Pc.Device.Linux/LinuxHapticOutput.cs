@@ -16,6 +16,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
     private readonly ManualResetEventSlim _stop = new();
     private Thread? _supervisor;
     private volatile bool _exclusive;
+    private volatile bool _available;
     private volatile string _status = "Looking for a USB DualSense…";
 
     public bool Exclusive
@@ -23,6 +24,8 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         get => _exclusive;
         set => _exclusive = value;
     }
+
+    public bool IsAvailable => _available;
 
     public string Status => _status;
 
@@ -59,6 +62,8 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
                         SetStatus("Haptics unavailable: the controller's audio device didn't start. Trying again…");
                     if (stuck || stream.State == HapticStreamState.Failed || card != openCard || exclusive != openExclusive)
                     {
+                        if (_available)
+                            SetStatus("Reconnecting the DualSense audio device…");
                         stream.Dispose();
                         stream = null;
                     }
@@ -75,7 +80,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
                 }
                 else if (stream.State == HapticStreamState.Running)
                 {
-                    SetStatus(openExclusive ? "Haptics on (exclusive, ALSA)" : "Haptics on (shared, PipeWire)");
+                    SetStatus(openExclusive ? "Haptics on (exclusive, ALSA)" : "Haptics on (shared, PipeWire)", available: true);
                 }
             }
             catch (Exception ex)
@@ -86,6 +91,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         }
         while (!_stop.Wait(CheckInterval));
 
+        SetStatus("Haptics stopped.");
         stream?.Dispose();
     }
 
@@ -112,8 +118,9 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         return null;
     }
 
-    private void SetStatus(string status)
+    private void SetStatus(string status, bool available = false)
     {
+        _available = available;
         if (status == _status)
             return;
         _status = status;

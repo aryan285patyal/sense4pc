@@ -65,7 +65,7 @@ internal sealed class ProfileReader(string folder)
 
         var links = new List<ProfileLink>();
         foreach (var (index, link) in root.GetProperty("links").EnumerateArray().Index())
-            links.Add(ReadLink($"links[{index}]", link, effects));
+            links.Add(ReadLink($"links[{index}]", link, effects, DraftLink.Read(node["links"]![index]!)));
 
         return _errors.Count > 0
             ? new ProfileResult(null, _errors)
@@ -92,10 +92,11 @@ internal sealed class ProfileReader(string folder)
         }
     }
 
-    private ProfileLink ReadLink(string path, JsonElement link, Dictionary<string, JsonElement> effects)
+    private ProfileLink ReadLink(string path, JsonElement link, Dictionary<string, JsonElement> effects, DraftLink description)
     {
         var gameEvent = GameEventCodec.EventTypes[link.GetProperty("on").GetString()!];
         return new ProfileLink(
+            description,
             gameEvent,
             ReadCondition(link, gameEvent),
             Output("leftTrigger", ReadTrigger),

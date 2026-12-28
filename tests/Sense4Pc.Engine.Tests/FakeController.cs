@@ -5,6 +5,8 @@ namespace Sense4Pc.Engine.Tests;
 /// <summary>Records every trigger Effect it is given, in order.</summary>
 internal sealed class FakeController(bool connected = true) : IController
 {
+    public bool DisconnectOnWrite { get; set; }
+
     public List<(Trigger Trigger, TriggerEffect Effect)> TriggerWrites { get; } = [];
 
     public bool IsConnected { get; private set; } = connected;
@@ -17,6 +19,8 @@ internal sealed class FakeController(bool connected = true) : IController
 
     public void SetTrigger(Trigger trigger, TriggerEffect effect)
     {
+        if (DisconnectOnWrite)
+            Plug(false);
         if (IsConnected)
             TriggerWrites.Add((trigger, effect));
     }

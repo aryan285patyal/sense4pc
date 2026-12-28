@@ -25,4 +25,7 @@ public interface IController
 
     /// <summary>Applies a trigger Effect. Does nothing while the controller is disconnected.</summary>
     void SetTrigger(Trigger trigger, TriggerEffect effect);
+
+    /// <summary>Sets the light bar without changing the triggers. Does nothing while disconnected.</summary>
+    void SetLightbar(LightbarColor color);
 }

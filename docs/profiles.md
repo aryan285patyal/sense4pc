@@ -78,6 +78,7 @@ a State, the outputs its other Links drive are released.
 | `playerOnFoot` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `playerInVehicle` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `vehicleTelemetry` | State | | `rpm`, 0 to 1 | `leftTrigger`, `rightTrigger`, `haptic` |
+| `wantedLevel` | State | | `stars`, 0 to 5 | `leftTrigger`, `rightTrigger`, `haptic` |
 
 Weapon trigger Effects release on entry to a vehicle. Weapon reports during the drive update the remembered
 class without taking over a pedal. On foot, the Engine releases weapon triggers after 500 ms without a weapon

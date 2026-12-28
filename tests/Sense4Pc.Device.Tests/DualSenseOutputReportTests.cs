@@ -12,6 +12,14 @@ public class DualSenseOutputReportTests
     }
 
     [Fact]
+    public void A_lightbar_write_only_enables_the_lightbar_and_sets_RGB()
+    {
+        var expected = Expected(0, 45, 0x12, 0x34, 0x56);
+        expected[2] = 0x04;
+        Assert.Equal(expected, DualSenseOutputReport.UsbLightbar(new LightbarColor(0x12, 0x34, 0x56)));
+    }
+
+    [Fact]
     public void Off_on_the_right_trigger()
     {
         var report = DualSenseOutputReport.UsbTrigger(Trigger.Right, TriggerEffect.Off);

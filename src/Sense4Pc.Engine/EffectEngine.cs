@@ -31,6 +31,7 @@ public sealed partial class EffectEngine
         _output = hapticOutput;
         _controller = controller;
         _controller.ConnectionChanged += OnConnectionChanged;
+        _controller.PositionsChanged += OnPositionsChanged;
         hapticOutput.Start(_haptics.Render);
     }
 
@@ -85,7 +86,7 @@ public sealed partial class EffectEngine
             return;
         _triggers[trigger] = effect;
         if (!_previews.ContainsKey(trigger))
-            _controller.SetTrigger(trigger, effect);
+            ApplyTrigger(trigger, effect);
     }
 
     private void OnConnectionChanged(bool connected)
@@ -95,10 +96,12 @@ public sealed partial class EffectEngine
             if (!connected)
             {
                 _previews.Clear();
+                _applied.Clear();
                 return;
             }
-            foreach (var (trigger, effect) in _triggers)
-                _controller.SetTrigger(trigger, effect);
+            foreach (var trigger in Triggers)
+                if (_triggers.TryGetValue(trigger, out var effect))
+                    ApplyTrigger(trigger, effect);
         }
     }
 }

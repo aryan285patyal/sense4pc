@@ -8,6 +8,12 @@ public interface IController
 {
     bool IsConnected { get; }
 
+    /// <summary>Latest sample, or null until the first report and after disconnect.</summary>
+    TriggerPositions? Positions { get; }
+
+    /// <summary>Raised when either trigger moves or the sample becomes available or unavailable.</summary>
+    event Action<TriggerPositions?>? PositionsChanged;
+
     /// <summary>Raised with the new value whenever <see cref="IsConnected"/> changes.</summary>
     event Action<bool>? ConnectionChanged;
 

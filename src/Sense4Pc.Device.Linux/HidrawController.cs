@@ -5,13 +5,13 @@ namespace Sense4Pc.Device.Linux;
 /// <summary>
 /// The Linux <see cref="IController"/>: finds a USB DualSense among <c>/dev/hidraw*</c> and writes
 /// HID output reports to it. Haptics go through <see cref="LinuxHapticOutput"/> instead.
-/// It only writes and never grabs the device, so the game and Steam Input keep reading it (ADR 0001).
+/// It reads trigger positions and never grabs the device, so the game and Steam Input keep reading it (ADR 0001).
 /// </summary>
 /// <remarks>
 /// Without root, opening the hidraw node needs the udev rule in <c>packaging/linux</c>; see
 /// <c>docs/install/linux.md</c>.
 /// </remarks>
-public sealed class HidrawController : IController, IDisposable
+public sealed partial class HidrawController : IController, IDisposable
 {
     private const string UsbBus = "0003";
     private const string SysClassHidraw = "/sys/class/hidraw";
@@ -53,10 +53,12 @@ public sealed class HidrawController : IController, IDisposable
 
     private void Write(byte[] report)
     {
+        SafeFileHandle handle;
         lock (_lock)
         {
             if (_handle is null)
                 return;
+            handle = _handle;
             try
             {
                 // hidraw is not seekable, so the offset is ignored.
@@ -68,7 +70,7 @@ public sealed class HidrawController : IController, IDisposable
                 // Unplugged between polls; fall through to disconnect.
             }
         }
-        Disconnect("Controller stopped responding; looking for it again…");
+        Disconnect("Controller stopped responding; looking for it again…", handle);
     }
 
     private void Poll()
@@ -135,7 +137,7 @@ public sealed class HidrawController : IController, IDisposable
         SafeFileHandle handle;
         try
         {
-            handle = File.OpenHandle(devicePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+            handle = File.OpenHandle(devicePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
         }
         catch (UnauthorizedAccessException)
         {
@@ -160,21 +162,26 @@ public sealed class HidrawController : IController, IDisposable
         }
         SetStatus($"Connected: DualSense over USB ({devicePath})");
         ConnectionChanged?.Invoke(true);
+        new Thread(() => ReadInput(handle)) { IsBackground = true, Name = "DualSense input" }.Start();
     }
 
-    private void Disconnect(string status)
+    private void Disconnect(string status, SafeFileHandle? expected = null)
     {
-        bool wasConnected;
+        bool hadPositions;
         lock (_lock)
         {
-            wasConnected = _handle is not null;
+            if (_handle is null || (expected is not null && expected != _handle))
+                return;
+            hadPositions = _positions.HasValue;
+            _positions = null;
             _handle?.Dispose();
             _handle = null;
             _devicePath = null;
         }
         SetStatus(status);
-        if (wasConnected)
-            ConnectionChanged?.Invoke(false);
+        if (hadPositions)
+            PositionsChanged?.Invoke(null);
+        ConnectionChanged?.Invoke(false);
     }
 
     private void SetStatus(string status)
@@ -195,6 +202,7 @@ public sealed class HidrawController : IController, IDisposable
             _disposed = true;
             _handle?.Dispose();
             _handle = null;
+            _positions = null;
         }
         _poll.Dispose();
     }

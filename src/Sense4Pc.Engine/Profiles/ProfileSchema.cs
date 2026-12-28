@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Json.Schema;
 using Sense4Pc.Contracts;
+using Sense4Pc.Device;
 
 namespace Sense4Pc.Engine;
 
@@ -94,6 +95,21 @@ public static class ProfileSchema
         ["off"] = new(),
         ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
         ["weapon"] = new() { ["start"] = Whole(2, 7), ["end"] = Whole(3, 8), ["strength"] = Setting(1, 8, mappedMin: 0) },
+        ["automatic"] = new()
+        {
+            ["start"] = Whole(1, byte.MaxValue - TriggerEffect.Automatic.Margin - 1),
+            ["end"] = Whole(2, byte.MaxValue - TriggerEffect.Automatic.Margin),
+            ["tickStart"] = Whole(1, byte.MaxValue - 1),
+            ["hardStrength"] = Whole(1, byte.MaxValue),
+            ["tickStrength"] = Whole(1, byte.MaxValue),
+            ["rpm"] = new JsonObject
+            {
+                ["type"] = "integer",
+                ["minimum"] = (double)TriggerEffect.Automatic.MinimumRpm,
+                ["maximum"] = (double)TriggerEffect.Automatic.MaximumRpm,
+                ["multipleOf"] = (double)TriggerEffect.Automatic.RpmStep,
+            },
+        },
         ["pulse"] = new()
         {
             ["frequency"] = Number(10, 1000),

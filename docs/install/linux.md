@@ -83,7 +83,7 @@ With the App running and a DualSense plugged in over USB:
 
 ```sh
 dotnet run --project tools/Sense4Pc.SendEvent -- pistol   # right trigger: gun click
-dotnet run --project tools/Sense4Pc.SendEvent -- rifle    # right trigger: steady resistance
+dotnet run --project tools/Sense4Pc.SendEvent -- rifle    # right trigger: hard point, then ticks when pulled past it
 dotnet run --project tools/Sense4Pc.SendEvent -- none     # right trigger: released
 dotnet run --project tools/Sense4Pc.SendEvent -- fire pistol    # grips: one short pulse (also: rifle, shotgun)
 dotnet run --project tools/Sense4Pc.SendEvent -- --raw '{"schemaVersion":2}'   # rejected, shows in the log

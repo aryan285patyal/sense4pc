@@ -10,7 +10,7 @@ public enum Trigger
 /// An Effect that sets a trigger's resistance. Positions are the trigger's 10 travel zones,
 /// 0 (released) to 9 (fully pulled); strengths run 1 (lightest) to 8 (strongest).
 /// </summary>
-public abstract record TriggerEffect
+public abstract partial record TriggerEffect
 {
     private protected TriggerEffect() { }
 

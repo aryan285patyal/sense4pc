@@ -84,7 +84,7 @@ internal sealed class ProfileReader(string folder)
 
         switch (TypeOf(effect))
         {
-            case "weapon" when Whole(effect, "end") <= Whole(effect, "start"):
+            case "automatic" or "weapon" when Whole(effect, "end") <= Whole(effect, "start"):
                 throw new ProfileException("end must be after start");
             case "sound":
                 _sounds[name] = ReadSound(effect);
@@ -134,6 +134,11 @@ internal sealed class ProfileReader(string folder)
         {
             case "off":
                 return _ => TriggerEffect.Off;
+            case "automatic":
+                var automatic = new TriggerEffect.Automatic(
+                    Whole(effect, "start"), Whole(effect, "end"), Whole(effect, "tickStart"),
+                    Whole(effect, "hardStrength"), Whole(effect, "tickStrength"), Whole(effect, "rpm"));
+                return _ => automatic;
             case "resistance":
             {
                 var (position, strength) = (Setting("position"), Setting("strength"));
@@ -158,7 +163,7 @@ internal sealed class ProfileReader(string folder)
     private Func<GameEvent, HapticEffect> ReadHaptic(string name, JsonElement effect, Type gameEvent)
     {
         var type = TypeOf(effect);
-        if (type is "off" or "resistance" or "weapon")
+        if (type is "off" or "resistance" or "weapon" or "automatic")
             throw new ProfileException($"'{name}' is a trigger Effect, not a haptic Effect");
         if (GameEventFields.IsMoment(gameEvent) && type == "continuous")
             throw new ProfileException($"'{name}' is continuous, but this Game Event is a Moment: use a pulse or a sound");

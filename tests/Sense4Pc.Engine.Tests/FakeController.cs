@@ -8,6 +8,13 @@ internal sealed class FakeController(bool connected = true) : IController
     public bool DisconnectOnWrite { get; set; }
 
     public List<(Trigger Trigger, TriggerEffect Effect)> TriggerWrites { get; } = [];
+    public List<LightbarColor> LightbarWrites { get; } = [];
+
+    public void SetLightbar(LightbarColor color)
+    {
+        if (IsConnected)
+            LightbarWrites.Add(color);
+    }
 
     public bool IsConnected { get; private set; } = connected;
 

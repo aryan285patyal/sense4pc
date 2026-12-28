@@ -45,7 +45,7 @@ once its cause is fixed.
 
 "Unplugged" and "A read or write failed" last about a second, then become "Connected" or "None plugged in".
 
-`IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
+`IController` also has `SetTrigger` and `SetLightbar(LightbarColor)`. The Engine calls these methods.
 
 ### Trigger positions (PR #42)
 
@@ -118,6 +118,7 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 | `PlayerOnFoot` | State | None. Replaces `PlayerInVehicle`. |
 | `PlayerInVehicle` | State | None. Replaces `PlayerOnFoot`. Driver or passenger. |
 | `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. |
+| `WantedLevel` | State | `Stars`: integer from 0 to 5. The wire name is `wantedLevel`. |
 
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an

@@ -22,6 +22,7 @@ public static partial class GameEventCodec
     private static string ToJson(object? value) => value switch
     {
         Enum name => $"\"{CamelCase(name.ToString())}\"",
+        int number => number.ToString(CultureInfo.InvariantCulture),
         double number when double.IsNaN(number) || double.IsInfinity(number) => throw new ArgumentException($"JSON has no way to write {number}."),
         double number => number.ToString("R", CultureInfo.InvariantCulture),
         _ => throw new NotSupportedException($"Encoding a {value?.GetType().Name ?? "null"} field isn't supported yet; add it here."),

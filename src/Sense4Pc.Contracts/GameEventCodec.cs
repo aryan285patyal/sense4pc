@@ -51,6 +51,7 @@ public static partial class GameEventCodec
         ["vehicleTelemetry"] = typeof(VehicleTelemetry),
         ["playerOnFoot"] = typeof(PlayerOnFoot),
         ["playerInVehicle"] = typeof(PlayerInVehicle),
+        ["wantedLevel"] = typeof(WantedLevel),
     };
 
     private static readonly Dictionary<Type, string> NamesByType =

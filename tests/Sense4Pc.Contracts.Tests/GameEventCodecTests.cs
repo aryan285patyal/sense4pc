@@ -6,6 +6,30 @@ public class GameEventCodecTests
 {
     private static DecodeResult Decode(string json) => GameEventCodec.Decode(Encoding.UTF8.GetBytes(json));
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Wanted_level_round_trips_as_a_star_count(int stars)
+    {
+        var json = $$"""{"schemaVersion":1,"type":"wantedLevel","stars":{{stars}}}""";
+        var wanted = new WantedLevel(stars);
+        Assert.Equal(json, Encoding.UTF8.GetString(GameEventCodec.Encode(wanted)));
+        Assert.Equal(wanted, Decode(json).GameEvent);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("6")]
+    [InlineData("2.5")]
+    [InlineData("null")]
+    public void Rejects_an_invalid_wanted_level(string stars)
+    {
+        var result = Decode($$"""{"schemaVersion":1,"type":"wantedLevel","stars":{{stars}}}""");
+        Assert.False(result.IsSuccess);
+        Assert.Contains("wantedLevel", result.Error);
+    }
+
     [Fact]
     public void Decodes_an_equipped_weapon_State()
     {

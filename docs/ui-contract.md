@@ -119,6 +119,9 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 | `PlayerInVehicle` | State | None. Replaces `PlayerOnFoot`. Driver or passenger. |
 | `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. |
 
+The Engine remembers `EquippedWeapon` in vehicles and releases its triggers on entry. Weapon reports
+in a vehicle leave pedal Effects alone. On foot, a weapon trigger releases after 500 ms of silence.
+
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
 unknown one generically instead of failing.
@@ -151,7 +154,7 @@ Call these from the UI thread.
 | `StartRecording()` | `void` | Starts a new file, `yyyy-MM-dd_HH-mm-ss-fff.jsonl`. Ignored if already recording. |
 | `StopRecording()` | `void` | Ignored if not recording. |
 | `ReplayAsync(path)` | `Task` | Completes when the replay ends, is stopped or fails. Never throws for a bad file. Ignored if already replaying. |
-| `StopReplay()` | `void` | Leaves the last trigger Effect on the controller until the next State. |
+| `StopReplay()` | `void` | Stops playback. Weapon triggers release after 500 ms without a weapon report. Other trigger Effects hold until the next State. |
 
 - Recording and replaying can run at the same time.
 - During a replay, live Game Events still arrive through `Received` but don't reach the controller.

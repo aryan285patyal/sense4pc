@@ -24,8 +24,13 @@ public sealed partial class EffectEngine
                 {
                     var weaponOutputs = _profile.Resolve(weapon);
                     foreach (var trigger in Triggers)
-                        if (weaponOutputs.For(trigger) is { } effect && outputs.For(trigger) is null)
-                            SetTrigger(trigger, inVehicle ? TriggerEffect.Off : effect);
+                    {
+                        if (weaponOutputs.For(trigger) is not { } effect || outputs.For(trigger) is not null)
+                            continue;
+                        if (inVehicle)
+                            _triggerLinks.Remove(trigger);
+                        SetTrigger(trigger, inVehicle ? TriggerEffect.Off : effect);
+                    }
                 }
             }
         }
@@ -35,8 +40,7 @@ public sealed partial class EffectEngine
         }
 
         _states.Add(state);
-        if (state is EquippedWeapon && _states.Any(s => s is PlayerOnFoot or PlayerInVehicle)
-            || state is PlayerOnFoot && _states.Any(s => s is EquippedWeapon))
+        if (state is EquippedWeapon || state is PlayerOnFoot && _states.Any(s => s is EquippedWeapon))
         {
             _lastWeapon = _clock.GetTimestamp();
             _weaponTimer ??= _clock.CreateTimer(_ => ExpireWeapon(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);

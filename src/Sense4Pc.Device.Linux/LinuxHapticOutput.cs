@@ -16,6 +16,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
     private readonly ManualResetEventSlim _stop = new();
     private Thread? _supervisor;
     private volatile bool _exclusive;
+    private volatile bool _available;
     private volatile string _status = "Looking for a USB DualSense…";
 
     public bool Exclusive
@@ -25,7 +26,6 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
     }
 
     public bool IsAvailable => _available;
-    private volatile bool _available;
 
     public string Status => _status;
 
@@ -62,7 +62,8 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
                         SetStatus("Haptics unavailable: the controller's audio device didn't start. Trying again…");
                     if (stuck || stream.State == HapticStreamState.Failed || card != openCard || exclusive != openExclusive)
                     {
-                        _available = false;
+                        if (_available)
+                            SetStatus("Reconnecting the DualSense audio device…");
                         stream.Dispose();
                         stream = null;
                     }
@@ -90,7 +91,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         }
         while (!_stop.Wait(CheckInterval));
 
-        _available = false;
+        SetStatus("Haptics stopped.");
         stream?.Dispose();
     }
 

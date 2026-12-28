@@ -101,4 +101,43 @@ public sealed class PreviewTests
         _engine.StopTryingTrigger(Trigger.Right);
         Assert.Equal(TriggerEffect.Off, _controller.TriggerWrites.Last().Effect);
     }
+
+    [Fact]
+    public void A_disconnect_during_a_preview_write_reports_the_failure()
+    {
+        _controller.DisconnectOnWrite = true;
+        Assert.Equal("Disconnected", _engine.TryTrigger(Trigger.Left, new TriggerEffect.Resistance(1, 5)));
+    }
+
+    [Fact]
+    public void A_continuous_link_activates_again_after_its_timeout()
+    {
+        var clock = new ManualTime();
+        var engine = new EffectEngine(_controller, _audio, Profiles.Gta, clock);
+        var activity = new List<LinkActivity>();
+        engine.LinkActivated += activity.Add;
+        engine.Handle(new VehicleTelemetry(0.5));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        _audio.Pull(1);
+        engine.Handle(new VehicleTelemetry(0.5));
+        Assert.Equal(2, activity.Count);
+    }
+
+    [Fact]
+    public void A_state_reclaims_a_trigger_after_another_state_took_it_over()
+    {
+        var profile = Profile.Parse("""
+            {"game":"gta-v-enhanced","profileVersion":1,
+             "effects":{"pull":{"type":"resistance","position":1,"strength":4},"off":{"type":"off"}},
+             "links":[{"on":"equippedWeapon","rightTrigger":"pull"},{"on":"playerOnFoot","rightTrigger":"off"}]}
+            """, "").Profile!;
+        _engine.Use(profile);
+        var activity = new List<LinkActivity>();
+        _engine.LinkActivated += activity.Add;
+        var weapon = new EquippedWeapon(WeaponClass.Pistol);
+        _engine.Handle(weapon);
+        _engine.Handle(new PlayerOnFoot());
+        _engine.Handle(weapon);
+        Assert.Equal(["pull", "off", "pull"], activity.Select(a => a.Link.RightTrigger));
+    }
 }

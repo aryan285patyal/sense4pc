@@ -39,23 +39,23 @@ public sealed partial class EffectEngine
         LinkActivity? activity;
         lock (_lock)
         {
-            var link = _profile.Match(gameEvent);
-            var haptic = link?.Haptic?.Invoke(gameEvent);
+            var outputs = _profile.Resolve(gameEvent);
+            var starting = false;
             if (gameEvent is State state)
             {
                 _states.RemoveAll(old => old.GetType() == state.GetType());
                 _states.Add(state);
                 foreach (var trigger in Triggers)
-                    if (_profile.TriggerEffectFor(state, trigger, link) is { } effect)
+                    if (outputs.For(trigger) is { } effect)
                         SetTrigger(trigger, effect);
-                if (_profile.HasHapticFor(state))
-                    _haptics.SetContinuous(haptic as HapticEffect.Continuous);
+                if (outputs.DrivesHaptics)
+                    starting = _haptics.SetContinuous(outputs.Haptic as HapticEffect.Continuous);
             }
-            else if (haptic is not null)
+            else if (outputs.Haptic is not null)
             {
-                _haptics.Play(haptic);
+                _haptics.Play(outputs.Haptic);
             }
-            activity = ActivityFor(gameEvent, link, haptic);
+            activity = ActivityFor(gameEvent, outputs, starting);
         }
         if (activity is not null)
             LinkActivated?.Invoke(activity);
@@ -67,10 +67,12 @@ public sealed partial class EffectEngine
         lock (_lock)
         {
             _profile = profile;
-            _activeLinks.Clear();
+            _triggerLinks.Clear();
+            _continuousLink = null;
+            var outputs = _states.Select(profile.Resolve).ToArray();
             foreach (var trigger in Triggers)
             {
-                var effect = _states.Select(state => profile.TriggerEffectFor(state, trigger, profile.Match(state))).LastOrDefault(e => e is not null);
+                var effect = outputs.Select(output => output.For(trigger)).LastOrDefault(e => e is not null);
                 if (effect is not null || _triggers.ContainsKey(trigger))
                     SetTrigger(trigger, effect ?? TriggerEffect.Off);
             }

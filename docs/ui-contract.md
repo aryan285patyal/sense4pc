@@ -63,6 +63,8 @@ cause is fixed. It is separate from `IController`: triggers can work while hapti
 | Case | `Status` |
 |---|---|
 | Starting up | `Looking for a USB DualSense…` |
+| Reconnecting | `Reconnecting the DualSense audio device…` |
+| Output disposed | `Haptics stopped.` |
 | Working, shared | `Haptics on (shared, PipeWire)` |
 | Working, exclusive | `Haptics on (exclusive, ALSA)` |
 | None plugged in | `No USB DualSense audio device found.` |
@@ -255,7 +257,7 @@ Keep one draft per editor and call its methods serially.
   The store checks the file again before replacing it. External editors can still race the final rename.
 
 
-## Feel it and Link activity (planned in #24)
+## Feel it and Link activity (PR #40)
 
 Use the same `EffectEngine` as the live game and Recording session. Preview takes concrete
 Effects from `Sense4Pc.Device`. It works without a game, a Link or a saved Profile.

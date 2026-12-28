@@ -18,6 +18,8 @@ public sealed partial class EffectEngine
             {
                 _previews[trigger] = effect;
                 _controller.SetTrigger(trigger, effect);
+                if (!_controller.IsConnected)
+                    return _controller.Status;
             }
             return null;
         }

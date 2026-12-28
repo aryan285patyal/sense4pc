@@ -28,21 +28,20 @@ public sealed class Profile
 
     private IReadOnlyList<ProfileLink> Links { get; }
 
-    /// <summary>
-    /// What <paramref name="state"/> does to <paramref name="trigger"/>, or null if this Profile never drives
-    /// that trigger from this type of State. No resistance if it does, but no Link matches this one.
-    /// </summary>
-    internal TriggerEffect? TriggerEffectFor(State state, Trigger trigger, ProfileLink? match) =>
-        LinksFor(state).Any(link => link.For(trigger) is not null)
-            ? match?.For(trigger)?.Invoke(state) ?? TriggerEffect.Off
-            : null;
+    /// <summary>Resolve one event against its first matching Link and the outputs driven by its type.</summary>
+    internal ProfileOutputs Resolve(GameEvent gameEvent)
+    {
+        var links = Links.Where(link => link.GameEvent == gameEvent.GetType());
+        var match = links.FirstOrDefault(link => link.Matches(gameEvent));
+        return new ProfileOutputs(match, TriggerFor(Trigger.Left), TriggerFor(Trigger.Right),
+            match?.Haptic?.Invoke(gameEvent), links.Any(link => link.Haptic is not null));
 
-    /// <summary>Whether any Link plays a haptic Effect for this type of Game Event.</summary>
-    internal bool HasHapticFor(GameEvent gameEvent) => LinksFor(gameEvent).Any(link => link.Haptic is not null);
-
-    internal ProfileLink? Match(GameEvent gameEvent) => LinksFor(gameEvent).FirstOrDefault(link => link.Matches(gameEvent));
-
-    private IEnumerable<ProfileLink> LinksFor(GameEvent gameEvent) => Links.Where(link => link.GameEvent == gameEvent.GetType());
+        // A State releases a trigger driven by its type when its matching Link omits that trigger.
+        TriggerEffect? TriggerFor(Trigger trigger) =>
+            links.Any(link => link.For(trigger) is not null)
+                ? match?.For(trigger)?.Invoke(gameEvent) ?? TriggerEffect.Off
+                : null;
+    }
 
     /// <summary>Reads a Profile from JSON. Sounds are looked up in <paramref name="folder"/>.</summary>
     public static ProfileResult Parse(string json, string folder) => new ProfileReader(folder).Read(json);
@@ -62,6 +61,12 @@ public sealed class Profile
         var result = Parse(BuiltInJson(game), folder: "");
         return result.Profile ?? throw new InvalidOperationException($"The Built-in Profile for '{game}' is broken: {string.Join("; ", result.Errors)}");
     }
+}
+
+internal readonly record struct ProfileOutputs(
+    ProfileLink? Link, TriggerEffect? Left, TriggerEffect? Right, HapticEffect? Haptic, bool DrivesHaptics)
+{
+    public TriggerEffect? For(Trigger trigger) => trigger == Trigger.Left ? Left : Right;
 }
 
 /// <summary>What one Game Event type does when it matches.</summary>

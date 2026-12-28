@@ -36,10 +36,15 @@ internal sealed class HapticPlayer(TimeProvider time)
     }
 
     /// <summary>Plays <paramref name="effect"/> from now on, or stops with null. Call again for every State received.</summary>
-    public void SetContinuous(HapticEffect.Continuous? effect)
+    /// <returns>Whether a continuous Effect is starting after silence.</returns>
+    public bool SetContinuous(HapticEffect.Continuous? effect)
     {
         lock (_lock)
+        {
+            var starting = effect != null && (_continuous == null || time.GetElapsedTime(_lastState) > MaxStateAge);
             (_continuous, _lastState) = (effect, time.GetTimestamp());
+            return starting;
+        }
     }
 
     public void Render(Span<float> samples)

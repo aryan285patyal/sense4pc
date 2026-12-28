@@ -7,27 +7,39 @@ public sealed record LinkActivity(GameEvent GameEvent, DraftLink Link, Grips? Gr
 
 public sealed partial class EffectEngine
 {
-    private readonly Dictionary<Type, ProfileLink> _activeLinks = [];
+    private readonly Dictionary<Trigger, ProfileLink?> _triggerLinks = [];
+    private ProfileLink? _continuousLink;
 
     /// <summary>Raised for matching Moments and changes of State Link, on the thread handling the event.</summary>
     public event Action<LinkActivity>? LinkActivated;
 
-    private LinkActivity? ActivityFor(GameEvent gameEvent, ProfileLink? link, HapticEffect? haptic)
+    private LinkActivity? ActivityFor(GameEvent gameEvent, ProfileOutputs outputs, bool starting)
     {
+        var link = outputs.Link;
         if (gameEvent is State)
         {
-            // On foot and in a vehicle replace each other. Changing RPM keeps the same Link active.
-            var slot = gameEvent is PlayerInVehicle ? typeof(PlayerOnFoot) : gameEvent.GetType();
-            if (link == null)
-                _activeLinks.Remove(slot);
-            else if (_activeLinks.GetValueOrDefault(slot) == link)
+            // Track the last Link per output. A different State can take over the same trigger.
+            var changed = starting;
+            foreach (var trigger in Triggers)
+            {
+                if (outputs.For(trigger) is null)
+                    continue;
+                var next = link?.For(trigger) is null ? null : link;
+                changed |= _triggerLinks.GetValueOrDefault(trigger) != next;
+                _triggerLinks[trigger] = next;
+            }
+            if (outputs.DrivesHaptics)
+            {
+                var next = outputs.Haptic is null ? null : link;
+                changed |= _continuousLink != next;
+                _continuousLink = next;
+            }
+            if (!changed)
                 return null;
-            else
-                _activeLinks[slot] = link;
         }
 
         return link is null || link.Description.Empty || LinkActivated is null
             ? null
-            : new LinkActivity(gameEvent, link.Description, haptic?.Grips);
+            : new LinkActivity(gameEvent, link.Description, outputs.Haptic?.Grips);
     }
 }

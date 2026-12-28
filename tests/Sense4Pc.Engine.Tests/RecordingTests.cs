@@ -8,6 +8,20 @@ public class RecordingTests
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Recordings", name);
 
     [Fact]
+    public void Gta_story_mode_keeps_reporting_the_pistol_during_the_drive()
+    {
+        var events = Recording.Load(Fixture("gta-v-story-mode.jsonl")).Events.Select(e => e.GameEvent).ToList();
+        var entry = events.FindIndex(e => e is PlayerInVehicle);
+        Assert.True(entry > 0);
+        var exit = events.FindIndex(entry, e => e is PlayerOnFoot);
+        Assert.True(exit > entry);
+
+        var weapons = events[entry..exit].OfType<EquippedWeapon>().ToList();
+        Assert.Equal(93, weapons.Count);
+        Assert.All(weapons, weapon => Assert.Equal(WeaponClass.Pistol, weapon.WeaponClass));
+    }
+
+    [Fact]
     public async Task Replaying_a_Recording_through_the_Engine_produces_its_Effects()
     {
         var controller = new FakeController();

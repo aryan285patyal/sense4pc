@@ -46,7 +46,7 @@ Checked by hand on a USB DualSense, except the shotgun's trigger setting.
 
 | Feature | State |
 |---|---|
-| **[GTA V adapter](docs/install/gta-v-linux.md)** ([#43](https://github.com/aryan285patyal/sense4pc/issues/43)) | Reports your weapon and whether you're on foot or in a vehicle. The player States have been tested in story mode under Proton Experimental. |
+| **[GTA V adapter](docs/install/gta-v-linux.md)** ([#43](https://github.com/aryan285patyal/sense4pc/issues/43)) | Reports your weapon and whether you're on foot or in a vehicle. Tested in story mode under Proton Experimental. |
 
 ### ❌ Not working yet
 

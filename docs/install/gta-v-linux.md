@@ -39,6 +39,11 @@ Switch weapons to check the classes. Fists, grenades and the petrol can report `
 pistols and stun guns report `pistol`, and SMGs, rifles, machine guns and sniper rifles report `rifle`. Shotguns
 report `shotgun` and heavy weapons report `heavy`.
 
+In GTA V Enhanced 1.0.1158.16 under Proton Experimental, the player entered a car with a pistol equipped.
+All 93 weapon reports during the drive still said `pistol`. The vehicle State changed on entry and exit, but
+the weapon State stayed the same. A Profile that sets R2 from `equippedWeapon` alone can therefore keep the
+pistol resistance on the accelerator. See the [story-mode Recording](../../tests/Sense4Pc.Engine.Tests/Recordings/gta-v-story-mode.jsonl).
+
 If the log stays quiet, check `asiloader.log` for the plugin name and `ScriptHookV.log` for its registration and
 launch. A version error means you need a compatible Script Hook V release. If the Rockstar launcher reports
 “Game launch validation timed out”, stop the launch in Steam and press **Play** again.

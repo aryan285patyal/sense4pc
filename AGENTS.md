@@ -46,7 +46,7 @@ Run the build and tests locally first. Wait for a green Linux check before askin
 In a sandbox (Codex's default), git writes, `gh`, package restore and local UDP are blocked. Ask the user to approve those commands to run outside it. `dotnet test` is one of them: the tests that use UDP fail inside with "Permission denied", which is not a bug in the code.
 
 - `src/Sense4Pc.Contracts` — Game Event records and the JSON wire codec. Depends on nothing. Its .NET Standard 2.0 build, for Game Adapters inside a game, only encodes.
-- `src/Sense4Pc.Adapter.Gta` — native C++ Script Hook V plugin. Build with `make -C src/Sense4Pc.Adapter.Gta` on Linux. The Contracts tests use host `g++` to check the packets against `GameEventCodec`. See [GTA V on Linux](docs/install/gta-v-linux.md).
+- `src/Sense4Pc.Adapter.Gta` — native C++ Game Adapter for Script Hook V. Build with `make -C src/Sense4Pc.Adapter.Gta` on Linux. The Contracts tests use host `g++` to check the packets against `GameEventCodec`. See [GTA V on Linux](docs/install/gta-v-linux.md).
 - `src/Sense4Pc.Device` — `IController`, `IHapticOutput`, trigger and haptic Effects, DualSense report bytes. OS-independent.
 - `src/Sense4Pc.Device.Linux` — hidraw `IController`, PipeWire/ALSA `IHapticOutput`; the only shipped Linux code that touches the controller.
 - `src/Sense4Pc.Engine` — `EffectEngine` (Game Event → Effect), the UDP `GameEventReceiver`, Recordings (capture and replay), and Profiles (`Profiles/`: Built-in JSON, schema, loading, the user folder). No hardware code.

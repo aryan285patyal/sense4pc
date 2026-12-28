@@ -1,9 +1,9 @@
 # GTA V Enhanced on Linux
 
-Use the Game Adapter in **story mode only** with BattlEye disabled (ADR 0003). The plugin reads the player's
+Use the Game Adapter in **story mode only** with BattlEye disabled (ADR 0003). It reads the player's
 state and sends it to the App over localhost UDP. It runs under Proton Experimental.
 
-## Build the plugin
+## Build the Game Adapter
 
 Install `make` and `g++-mingw-w64-x86-64` on Linux. From the repository root run
 

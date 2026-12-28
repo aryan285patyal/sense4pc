@@ -13,7 +13,7 @@ public:
     template<class Send>
     void tick(std::uint64_t now, std::optional<bool> inVehicle, Send send)
     {
-        if (!inVehicle)
+        if (!inVehicle.has_value())
             return;
 
         // Keep the original cadence across late frames, but skip missed intervals after a pause.

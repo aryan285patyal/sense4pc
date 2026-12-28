@@ -14,12 +14,8 @@ struct ScriptHook {
     std::uint64_t* (*call)();
 
     // Script Hook V exports MSVC C++ names. Bind the HMODULE overload of scriptUnregister.
-    bool load()
+    bool bindExports(HMODULE module)
     {
-        auto module = GetModuleHandleW(L"ScriptHookV.dll");
-        if (!module)
-            return false;
-
         return bind(module, registerScript, "?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z")
             && bind(module, unregisterScript, "?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z")
             && bind(module, wait, "?scriptWait@@YAXK@Z")
@@ -107,13 +103,46 @@ void script()
         hook.wait(0);
     }
 }
+
+void registerScript(HMODULE module, HMODULE scriptHook)
+{
+    if (hook.bindExports(scriptHook)) {
+        hook.registerScript(module, script);
+        registered = true;
+    }
+}
+
+// When this is the only ASI, nothing else has loaded Script Hook V. Load it after
+// DllMain returns, keeping the adapter alive until registration finishes.
+DWORD WINAPI loadScriptHook(void* context)
+{
+    auto module = static_cast<HMODULE>(context);
+    auto scriptHook = LoadLibraryExW(L"ScriptHookV.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+    if (scriptHook) {
+        registerScript(module, scriptHook);
+        if (!registered)
+            FreeLibrary(scriptHook);
+    }
+    FreeLibraryAndExitThread(module, 0);
+}
 }
 
 BOOL WINAPI DllMain(HMODULE module, DWORD reason, LPVOID)
 {
-    if (reason == DLL_PROCESS_ATTACH && hook.load()) {
-        hook.registerScript(module, script);
-        registered = true;
+    if (reason == DLL_PROCESS_ATTACH) {
+        if (auto scriptHook = GetModuleHandleW(L"ScriptHookV.dll")) {
+            registerScript(module, scriptHook);
+        } else {
+            HMODULE self;
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                   reinterpret_cast<LPCWSTR>(module), &self)) {
+                auto worker = CreateThread(nullptr, 0, loadScriptHook, self, 0, nullptr);
+                if (worker)
+                    CloseHandle(worker);
+                else
+                    FreeLibrary(self);
+            }
+        }
     } else if (reason == DLL_PROCESS_DETACH && registered) {
         hook.unregisterScript(module);
     }

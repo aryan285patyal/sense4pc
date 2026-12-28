@@ -79,9 +79,13 @@ a State, the outputs its other Links drive are released.
 | `playerInVehicle` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `vehicleTelemetry` | State | | `rpm`, 0 to 1 | `leftTrigger`, `rightTrigger`, `haptic` |
 
-If a `playerInVehicle` Link sets a trigger, add a `playerOnFoot` Link with an `off` Effect to release it, and the other
-way round. When several States drive the same trigger, the latest one wins until ticket #6 adds priorities.
+Weapon trigger Effects release on entry to a vehicle. Weapon reports during the drive update the remembered
+class without taking over a pedal. On foot, the Engine releases weapon triggers after 500 ms without a weapon
+report, including when GTA pauses in a menu. A fresh report restores the Effect.
 
-A trigger keeps its last Effect if the game stops sending; a `continuous` haptic stops after half a second.
+If a `playerInVehicle` Link sets a trigger, add a `playerOnFoot` Link with an `off` Effect to release it, and the other
+way round. For other competing States, the latest one wins until ticket #6 adds priorities.
+
+Other triggers keep their last Effect if the game stops sending. A `continuous` haptic stops after half a second.
 
 One haptic Effect plays at a time: a pulse or sound silences a continuous one until it ends. Mixing is ticket #6.

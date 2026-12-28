@@ -3,6 +3,8 @@
   "profileVersion": 1,
   "game": "gta-v-enhanced",
   "effects": {
+    "melee-trigger": { "type": "resistance", "position": 5, "strength": 3 },
+    "heavy-trigger": { "type": "weapon", "start": 3, "end": 8, "strength": 8 },
     "pistol-trigger": { "type": "weapon", "start": 4, "end": 6, "strength": 6 },
     "rifle-trigger": { "type": "automatic", "start": 80, "end": 152, "tickStart": 80, "hardStrength": 255, "tickStrength": 255, "rpm": 600 },
     "shotgun-trigger": { "type": "resistance", "position": 2, "strength": 7 },
@@ -16,6 +18,8 @@
     }
   },
   "links": [
+    { "on": "equippedWeapon", "when": { "weaponClass": "melee" }, "rightTrigger": "melee-trigger" },
+    { "on": "equippedWeapon", "when": { "weaponClass": "heavy" }, "rightTrigger": "heavy-trigger" },
     { "on": "equippedWeapon", "when": { "weaponClass": "pistol" }, "rightTrigger": "pistol-trigger" },
     { "on": "equippedWeapon", "when": { "weaponClass": "rifle" }, "rightTrigger": "rifle-trigger" },
     { "on": "equippedWeapon", "when": { "weaponClass": "shotgun" }, "rightTrigger": "shotgun-trigger" },

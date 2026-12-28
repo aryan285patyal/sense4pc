@@ -9,8 +9,8 @@ namespace Sense4Pc.Engine;
 /// </summary>
 /// <remarks>
 /// The Engine remembers the trigger Effects the current States call for, writes one only when it
-/// changes, and writes them again whenever the controller (re)connects. When two types of State drive
-/// the same output, the latest one wins until priorities exist (#6).
+/// changes, and writes them again whenever the controller (re)connects. The latest State wins except
+/// for weapon triggers in vehicles, where the equipped weapon is remembered for the return to foot.
 /// </remarks>
 public sealed partial class EffectEngine
 {
@@ -27,7 +27,8 @@ public sealed partial class EffectEngine
     public EffectEngine(IController controller, IHapticOutput hapticOutput, Profile profile, TimeProvider? time = null)
     {
         _profile = profile;
-        _haptics = new HapticPlayer(time ?? TimeProvider.System);
+        _clock = time ?? TimeProvider.System;
+        _haptics = new HapticPlayer(_clock);
         _output = hapticOutput;
         _controller = controller;
         _controller.ConnectionChanged += OnConnectionChanged;
@@ -44,8 +45,7 @@ public sealed partial class EffectEngine
             var starting = false;
             if (gameEvent is State state)
             {
-                _states.RemoveAll(old => old.GetType() == state.GetType());
-                _states.Add(state);
+                outputs = UpdateState(state, outputs);
                 foreach (var trigger in Triggers)
                     if (outputs.For(trigger) is { } effect)
                         SetTrigger(trigger, effect);
@@ -70,7 +70,7 @@ public sealed partial class EffectEngine
             _profile = profile;
             _triggerLinks.Clear();
             _continuousLink = null;
-            var outputs = _states.Select(profile.Resolve).ToArray();
+            var outputs = _states.Select(ResolveState).ToArray();
             foreach (var trigger in Triggers)
             {
                 var effect = outputs.Select(output => output.For(trigger)).LastOrDefault(e => e is not null);

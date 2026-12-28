@@ -4,7 +4,7 @@
   "game": "gta-v-enhanced",
   "effects": {
     "pistol-trigger": { "type": "weapon", "start": 4, "end": 6, "strength": 6 },
-    "rifle-trigger": { "type": "resistance", "position": 3, "strength": 4 },
+    "rifle-trigger": { "type": "automatic", "start": 80, "end": 152, "tickStart": 80, "hardStrength": 255, "tickStrength": 255, "rpm": 600 },
     "shotgun-trigger": { "type": "resistance", "position": 2, "strength": 7 },
     "pistol-shot": { "type": "pulse", "frequency": 160, "amplitude": 0.8, "attackMs": 2, "releaseMs": 40, "durationMs": 60 },
     "rifle-shot": { "type": "pulse", "frequency": 130, "amplitude": 0.9, "attackMs": 2, "releaseMs": 30, "durationMs": 50 },

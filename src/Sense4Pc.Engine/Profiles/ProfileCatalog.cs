@@ -5,7 +5,7 @@ namespace Sense4Pc.Engine;
 
 public sealed record ProfileGame(string Id, string DisplayName, bool IsBuiltIn, DateTime? LastChangedUtc);
 public sealed record LinkEvent(string On, string? Weapon, string DisplayName, string Group, bool IsMoment);
-public sealed record SettingRange(double? Minimum, double? Maximum, bool Whole, IReadOnlyList<string> Choices, bool Optional);
+public sealed record SettingRange(double? Minimum, double? Maximum, bool Whole, IReadOnlyList<string> Choices, bool Optional, double? Step = null);
 
 public sealed partial class ProfileStore
 {
@@ -64,7 +64,7 @@ public static class ProfileCatalog
                 setting["minimum"]?.GetValue<double>(), setting["maximum"]?.GetValue<double>(),
                 setting["type"]?.GetValue<string>() == "integer",
                 setting["enum"]?.AsArray().Select(choice => choice!.GetValue<string>()).ToArray() ?? [],
-                !required.Contains(pair.Key));
+                !required.Contains(pair.Key), setting["multipleOf"]?.GetValue<double>());
         });
     }
 }

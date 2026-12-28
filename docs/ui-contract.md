@@ -24,7 +24,7 @@ Created by `Composition.CreateController()`, which throws `PlatformNotSupportedE
 
 | Member | Type | Meaning |
 |---|---|---|
-| `IsConnected` | `bool` | A DualSense is open for writing. |
+| `IsConnected` | `bool` | A DualSense is open for reading and writing. |
 | `ConnectionChanged` | `event Action<bool>` | `IsConnected` changed. |
 | `Status` | `string` | Sentence describing the connection. Always set. |
 | `StatusChanged` | `event Action<string>` | `Status` changed. |
@@ -40,14 +40,14 @@ once its cause is fixed.
 | No permission | `false` | `Found a DualSense at /dev/hidraw1 but can't open it. Install the udev rule (docs/install/linux.md) and replug.` |
 | Can't open, other reason | `false` | `Found a DualSense at /dev/hidraw1 but can't open it: <OS error>` |
 | Unplugged | `false` | `Controller unplugged; looking for a USB DualSense…` |
-| A write failed | `false` | `Controller stopped responding; looking for it again…` |
+| A read or write failed | `false` | `Controller stopped responding; looking for it again…` |
 | The search itself failed | unchanged | `Error looking for the controller: <OS error>` |
 
-"Unplugged" and "A write failed" last about a second, then become "Connected" or "None plugged in".
+"Unplugged" and "A read or write failed" last about a second, then become "Connected" or "None plugged in".
 
 `IController` also has `SetTrigger`. That is the Engine's; the UI doesn't call it.
 
-### Trigger positions (planned in #11)
+### Trigger positions (PR #42)
 
 | Member on `IController` | Type | Meaning |
 |---|---|---|
@@ -239,8 +239,11 @@ Keep one draft per editor and call its methods serially.
   of settings without type) and `Editable`. Continuous Effects and their haptic assignments
   are read-only. Omitted grips mean both, omitted volume means 1.
 - `ProfileCatalog.Settings` maps type to setting name to `SettingRange` with nullable
-  `Minimum`, `Maximum`, `Whole`, `Choices` and `Optional`. Bounds are inclusive for fixed
-  values. Weapon end must exceed start. See the schema for field mappings.
+  `Minimum`, `Maximum`, `Whole`, `Choices`, `Optional` and nullable `Step` (60 for Automatic RPM). Bounds are inclusive for fixed
+  values. Weapon and Automatic end must exceed start. See the schema for field mappings.
+  For Automatic, the **Ticks start** control edits `end`, which sets where ticking begins.
+  Ticks start above `end + 8` and stop at or below `end`. `tickStart` only positions the
+  vibration in tick mode and must be between 1 and `end` inclusive.
 - `ProfileCatalog.Events` lists `LinkEvent` with `On` (wire name), nullable `Weapon`
   (wire value), `DisplayName` (e.g. Shotgun fired), `Group` (Weapons, Vehicles or Other)
   and `IsMoment`. A null weapon matches all classes. Use triggers for States and haptics
@@ -279,6 +282,7 @@ The preview methods return `string?` with null for success and a user-facing rea
   chosen Grips. A later Moment or preview can replace it. Continuous Effects return an error.
   If audio is unavailable the error is the current `IHapticOutput.Status`.
 - `engine.TryTrigger(trigger, effect)` holds a `TriggerEffect` on `Trigger.Left` or `Trigger.Right`.
+  A `TriggerEffect.Automatic` switches with finger movement during preview.
   Call again to update it immediately. The game keeps updating the remembered Effect on that
   trigger. `engine.StopTryingTrigger(trigger)` restores the latest game Effect or `TriggerEffect.Off`.
   Stop is safe to repeat. Stop each preview when leaving the editor.

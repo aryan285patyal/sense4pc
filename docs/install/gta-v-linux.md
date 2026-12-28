@@ -31,10 +31,20 @@ Before playing online, remove the mod files and the launch options above and re-
 
 ## Check the connection
 
-Start the [App](linux.md) and play story mode. For the first test build, look for `playerOnFoot` in the App's log,
-then `playerInVehicle` when you get into a car and `playerOnFoot` when you get out. The log should stay quiet
-during loading and in the main menu. You can start the App after the game.
+Start the [App](linux.md) and play story mode. You can also start the App after the game. Look for `playerOnFoot`
+and `equippedWeapon` in the log, then `playerInVehicle` when you get into a car and `playerOnFoot` when you get out.
+The log shows changes and skips repeats. It should stay quiet during loading and in the main menu.
+
+Switch weapons to check the classes. Fists, grenades and the petrol can report `none`. Melee weapons report `melee`,
+pistols and stun guns report `pistol`, and SMGs, rifles, machine guns and sniper rifles report `rifle`. Shotguns
+report `shotgun` and heavy weapons report `heavy`.
 
 If the log stays quiet, check `asiloader.log` for the plugin name and `ScriptHookV.log` for its registration and
 launch. A version error means you need a compatible Script Hook V release. If the Rockstar launcher reports
 “Game launch validation timed out”, stop the launch in Steam and press **Play** again.
+
+## Capture a Recording
+
+Press **Start recording** in the App, switch weapons, drive briefly and get out of the car. Press **Stop recording**
+and find the file in `~/.local/share/sense4pc/recordings/`. The Recording includes every packet, including repeated
+States. For a test fixture, copy the file into `tests/Sense4Pc.Engine.Tests/Recordings/`.

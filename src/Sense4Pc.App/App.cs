@@ -50,10 +50,11 @@ internal sealed class App : Application
         try
         {
             _receiver = GameEventReceiver.Start();
+            var repeats = new RepeatFilter(TimeProvider.System);
             var logLimit = new TelemetryLogLimit();
             _receiver.Received += gameEvent =>
             {
-                if (logLimit.Allows(gameEvent))
+                if (repeats.IsNews(gameEvent) && logLimit.Allows(gameEvent))
                     _window.Log($"← {Describe(gameEvent)}");
                 _session.Receive(gameEvent);
             };

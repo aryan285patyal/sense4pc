@@ -14,7 +14,7 @@
 sense-4-pc makes a PS5 DualSense controller react to PC games that don't fully support it. A pistol's trigger clicks, a shotgun's pulls heavy, and each shot is felt in the grips. Games are added one at a time, starting with **GTA V Enhanced** story mode.
 
 > [!IMPORTANT]
-> **You can't play a game with it yet.** The controller side works and you can try it with test events. The part that connects it to GTA V is written but hasn't been run in the real game.
+> **GTA V Enhanced support is experimental.** The Game Adapter reports player and weapon States in story mode. Shot and driving Effects are still in development.
 
 ## What it does
 
@@ -26,7 +26,7 @@ sense-4-pc makes a PS5 DualSense controller react to PC games that don't fully s
 
 ## Where it stands
 
-*Last updated 23 December 2026.*
+*Last updated 28 December 2026.*
 
 ### ✅ Working
 
@@ -46,7 +46,7 @@ Checked by hand on a USB DualSense, except the shotgun's trigger setting.
 
 | Feature | State |
 |---|---|
-| **GTA V adapter** ([#18](https://github.com/aryan285patyal/sense4pc/pull/18)) | Reports your weapon, and whether you're on foot or in a vehicle. Built, but not yet run in the game. |
+| **[GTA V adapter](docs/install/gta-v-linux.md)** ([#43](https://github.com/aryan285patyal/sense4pc/issues/43)) | Reports your weapon and whether you're on foot or in a vehicle. The player States have been tested in story mode under Proton Experimental. |
 
 ### ❌ Not working yet
 

@@ -10,7 +10,7 @@ public class GtaAdapterTests
     {
         var frames = Report("0 foot", "1 vehicle", "2 foot", "3 foot");
 
-        Assert.Equal([new PlayerOnFoot()], frames[0]);
+        Assert.Equal([new PlayerOnFoot(), new EquippedWeapon(WeaponClass.None)], frames[0]);
         Assert.Equal([new PlayerInVehicle()], frames[1]);
         Assert.Equal([new PlayerOnFoot()], frames[2]);
         Assert.Empty(frames[3]);
@@ -24,7 +24,7 @@ public class GtaAdapterTests
     public void Repeats_unchanged_States_ten_times_per_second(int fps)
     {
         var samples = Enumerable.Range(0, fps * 10).Select(frame => $"{frame * 1000 / fps} foot");
-        Assert.Equal(100, Report(samples.ToArray()).Count(frame => frame.Length > 0));
+        Assert.Equal(100, Report(samples.ToArray()).Count(frame => frame.Length == 2));
     }
 
     [Fact]
@@ -32,9 +32,9 @@ public class GtaAdapterTests
     {
         var frames = Report("0 foot", "5000 foot", "5001 foot", "5100 foot");
 
-        Assert.Single(frames[1]);
+        Assert.Equal(2, frames[1].Length);
         Assert.Empty(frames[2]);
-        Assert.Single(frames[3]);
+        Assert.Equal(2, frames[3].Length);
     }
 
     [Fact]
@@ -44,7 +44,52 @@ public class GtaAdapterTests
 
         Assert.Empty(frames[1]);
         Assert.Empty(frames[2]);
-        Assert.Equal([new PlayerInVehicle()], frames[3]);
+        Assert.Equal([new PlayerInVehicle(), new EquippedWeapon(WeaponClass.None)], frames[3]);
+    }
+
+    [Fact]
+    public void Sends_only_a_changed_weapon_class_between_repeats()
+    {
+        var frames = Report("0 foot 416676503", "1 foot 690389602", "2 foot 860033945", "100 foot 860033945");
+
+        Assert.Equal([new PlayerOnFoot(), new EquippedWeapon(WeaponClass.Pistol)], frames[0]);
+        Assert.Empty(frames[1]);
+        Assert.Equal([new EquippedWeapon(WeaponClass.Shotgun)], frames[2]);
+        Assert.Equal([new PlayerOnFoot(), new EquippedWeapon(WeaponClass.Shotgun)], frames[3]);
+    }
+
+    [Theory]
+    [InlineData("GROUP_UNARMED", WeaponClass.None)]
+    [InlineData("GROUP_MELEE", WeaponClass.Melee)]
+    [InlineData("GROUP_PISTOL", WeaponClass.Pistol)]
+    [InlineData("GROUP_STUNGUN", WeaponClass.Pistol)]
+    [InlineData("GROUP_SMG", WeaponClass.Rifle)]
+    [InlineData("GROUP_RIFLE", WeaponClass.Rifle)]
+    [InlineData("GROUP_MG", WeaponClass.Rifle)]
+    [InlineData("GROUP_SNIPER", WeaponClass.Rifle)]
+    [InlineData("GROUP_SHOTGUN", WeaponClass.Shotgun)]
+    [InlineData("GROUP_HEAVY", WeaponClass.Heavy)]
+    [InlineData("GROUP_THROWN", WeaponClass.None)]
+    [InlineData("GROUP_PETROLCAN", WeaponClass.None)]
+    public void Reports_the_class_of_each_GTA_weapon_group(string group, WeaponClass expected)
+    {
+        var frames = Report($"0 foot {Joaat(group)}");
+        Assert.Equal([new PlayerOnFoot(), new EquippedWeapon(expected)], frames[0]);
+    }
+
+    // GTA hashes the lower-case group name. Check the adapter's constants against those names.
+    private static uint Joaat(string name)
+    {
+        uint hash = 0;
+        foreach (var b in Encoding.ASCII.GetBytes(name.ToLowerInvariant()))
+        {
+            hash += b;
+            hash += hash << 10;
+            hash ^= hash >> 6;
+        }
+        hash += hash << 3;
+        hash ^= hash >> 11;
+        return hash + (hash << 15);
     }
 
     private static State[][] Report(params string[] samples)

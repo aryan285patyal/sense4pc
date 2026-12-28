@@ -47,7 +47,7 @@ ScriptHook hook;
 bool registered = false;
 
 // GTA V native IDs from https://github.com/alloc8or/gta5-nativedb-data
-std::optional<bool> playerInVehicle()
+std::optional<PlayerState> readPlayer()
 {
     if (hook.read(0x10FAB35428CCC9D7) != 0       // NETWORK_IS_GAME_IN_PROGRESS
         || hook.read(0xCA97246103B63917) != 0    // NETWORK_IS_IN_SESSION
@@ -68,7 +68,11 @@ std::optional<bool> playerInVehicle()
     auto inVehicle = hook.read(0x997ABD671D25CA0B, *ped, 0); // IS_PED_IN_ANY_VEHICLE
     if (!inVehicle)
         return std::nullopt;
-    return *inVehicle != 0;
+    std::uint32_t weapon = 0;
+    // GET_CURRENT_PED_WEAPON writes the hash through its second argument.
+    hook.read(0x3A87E44BB9A01D54, *ped, reinterpret_cast<std::uintptr_t>(&weapon), 1);
+    auto group = hook.read(0xC3287EE3050FB74C, weapon); // GET_WEAPONTYPE_GROUP
+    return PlayerState{*inVehicle != 0, group.value_or(0)};
 }
 
 void sendPacket(std::string_view packet)
@@ -99,7 +103,7 @@ void script()
 {
     StateReporter reporter;
     while (true) {
-        reporter.tick(GetTickCount64(), playerInVehicle(), sendPacket);
+        reporter.tick(GetTickCount64(), readPlayer(), sendPacket);
         hook.wait(0);
     }
 }

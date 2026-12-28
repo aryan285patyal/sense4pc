@@ -12,7 +12,7 @@ namespace Sense4Pc.Engine;
 /// changes, and writes them again whenever the controller (re)connects. When two types of State drive
 /// the same output, the latest one wins until priorities exist (#6).
 /// </remarks>
-public sealed class EffectEngine
+public sealed partial class EffectEngine
 {
     private static readonly Trigger[] Triggers = Enum.GetValues<Trigger>();
 
@@ -28,6 +28,7 @@ public sealed class EffectEngine
     {
         _profile = profile;
         _haptics = new HapticPlayer(time ?? TimeProvider.System);
+        _output = hapticOutput;
         _controller = controller;
         _controller.ConnectionChanged += OnConnectionChanged;
         hapticOutput.Start(_haptics.Render);
@@ -35,15 +36,17 @@ public sealed class EffectEngine
 
     public void Handle(GameEvent gameEvent)
     {
+        LinkActivity? activity;
         lock (_lock)
         {
-            var haptic = _profile.HapticFor(gameEvent);
+            var link = _profile.Match(gameEvent);
+            var haptic = link?.Haptic?.Invoke(gameEvent);
             if (gameEvent is State state)
             {
                 _states.RemoveAll(old => old.GetType() == state.GetType());
                 _states.Add(state);
                 foreach (var trigger in Triggers)
-                    if (_profile.TriggerEffectFor(state, trigger) is { } effect)
+                    if (_profile.TriggerEffectFor(state, trigger, link) is { } effect)
                         SetTrigger(trigger, effect);
                 if (_profile.HasHapticFor(state))
                     _haptics.SetContinuous(haptic as HapticEffect.Continuous);
@@ -52,7 +55,10 @@ public sealed class EffectEngine
             {
                 _haptics.Play(haptic);
             }
+            activity = ActivityFor(gameEvent, link, haptic);
         }
+        if (activity is not null)
+            LinkActivated?.Invoke(activity);
     }
 
     /// <summary>Switches to <paramref name="profile"/>. Triggers change at once; a continuous haptic with its next State.</summary>
@@ -61,9 +67,10 @@ public sealed class EffectEngine
         lock (_lock)
         {
             _profile = profile;
+            _activeLinks.Clear();
             foreach (var trigger in Triggers)
             {
-                var effect = _states.Select(state => profile.TriggerEffectFor(state, trigger)).LastOrDefault(e => e is not null);
+                var effect = _states.Select(state => profile.TriggerEffectFor(state, trigger, profile.Match(state))).LastOrDefault(e => e is not null);
                 if (effect is not null || _triggers.ContainsKey(trigger))
                     SetTrigger(trigger, effect ?? TriggerEffect.Off);
             }
@@ -75,15 +82,19 @@ public sealed class EffectEngine
         if (_triggers.GetValueOrDefault(trigger) == effect)
             return;
         _triggers[trigger] = effect;
-        _controller.SetTrigger(trigger, effect);
+        if (!_previews.ContainsKey(trigger))
+            _controller.SetTrigger(trigger, effect);
     }
 
     private void OnConnectionChanged(bool connected)
     {
-        if (!connected)
-            return;
         lock (_lock)
         {
+            if (!connected)
+            {
+                _previews.Clear();
+                return;
+            }
             foreach (var (trigger, effect) in _triggers)
                 _controller.SetTrigger(trigger, effect);
         }

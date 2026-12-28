@@ -24,6 +24,9 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         set => _exclusive = value;
     }
 
+    public bool IsAvailable => _available;
+    private volatile bool _available;
+
     public string Status => _status;
 
     public event Action<string>? StatusChanged;
@@ -59,6 +62,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
                         SetStatus("Haptics unavailable: the controller's audio device didn't start. Trying again…");
                     if (stuck || stream.State == HapticStreamState.Failed || card != openCard || exclusive != openExclusive)
                     {
+                        _available = false;
                         stream.Dispose();
                         stream = null;
                     }
@@ -75,7 +79,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
                 }
                 else if (stream.State == HapticStreamState.Running)
                 {
-                    SetStatus(openExclusive ? "Haptics on (exclusive, ALSA)" : "Haptics on (shared, PipeWire)");
+                    SetStatus(openExclusive ? "Haptics on (exclusive, ALSA)" : "Haptics on (shared, PipeWire)", available: true);
                 }
             }
             catch (Exception ex)
@@ -86,6 +90,7 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         }
         while (!_stop.Wait(CheckInterval));
 
+        _available = false;
         stream?.Dispose();
     }
 
@@ -112,8 +117,9 @@ public sealed class LinuxHapticOutput : IHapticOutput, IDisposable
         return null;
     }
 
-    private void SetStatus(string status)
+    private void SetStatus(string status, bool available = false)
     {
+        _available = available;
         if (status == _status)
             return;
         _status = status;

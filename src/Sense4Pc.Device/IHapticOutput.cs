@@ -20,6 +20,9 @@ public interface IHapticOutput
     /// </summary>
     bool Exclusive { get; set; }
 
+    /// <summary>Whether the device is ready to play a haptic Effect.</summary>
+    bool IsAvailable { get; }
+
     /// <summary>Human-readable status for the UI.</summary>
     string Status { get; }
 

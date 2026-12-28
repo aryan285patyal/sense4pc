@@ -32,18 +32,15 @@ public sealed class Profile
     /// What <paramref name="state"/> does to <paramref name="trigger"/>, or null if this Profile never drives
     /// that trigger from this type of State. No resistance if it does, but no Link matches this one.
     /// </summary>
-    internal TriggerEffect? TriggerEffectFor(State state, Trigger trigger) =>
+    internal TriggerEffect? TriggerEffectFor(State state, Trigger trigger, ProfileLink? match) =>
         LinksFor(state).Any(link => link.For(trigger) is not null)
-            ? Match(state)?.For(trigger)?.Invoke(state) ?? TriggerEffect.Off
+            ? match?.For(trigger)?.Invoke(state) ?? TriggerEffect.Off
             : null;
-
-    /// <summary>The haptic Effect <paramref name="gameEvent"/> plays, if any.</summary>
-    internal HapticEffect? HapticFor(GameEvent gameEvent) => Match(gameEvent)?.Haptic?.Invoke(gameEvent);
 
     /// <summary>Whether any Link plays a haptic Effect for this type of Game Event.</summary>
     internal bool HasHapticFor(GameEvent gameEvent) => LinksFor(gameEvent).Any(link => link.Haptic is not null);
 
-    private ProfileLink? Match(GameEvent gameEvent) => LinksFor(gameEvent).FirstOrDefault(link => link.Matches(gameEvent));
+    internal ProfileLink? Match(GameEvent gameEvent) => LinksFor(gameEvent).FirstOrDefault(link => link.Matches(gameEvent));
 
     private IEnumerable<ProfileLink> LinksFor(GameEvent gameEvent) => Links.Where(link => link.GameEvent == gameEvent.GetType());
 
@@ -69,6 +66,7 @@ public sealed class Profile
 
 /// <summary>What one Game Event type does when it matches.</summary>
 internal sealed record ProfileLink(
+    DraftLink Description,
     Type GameEvent,
     Func<GameEvent, bool> Matches,
     Func<GameEvent, TriggerEffect>? LeftTrigger,

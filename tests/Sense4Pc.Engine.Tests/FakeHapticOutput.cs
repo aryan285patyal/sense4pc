@@ -10,6 +10,7 @@ internal sealed class FakeHapticOutput : IHapticOutput
     public List<float> Left { get; } = [];
     public List<float> Right { get; } = [];
 
+    public bool IsAvailable { get; set; } = true;
     public bool Exclusive { get; set; }
     public string Status => "Fake";
     public event Action<string>? StatusChanged { add { } remove { } }

@@ -255,6 +255,32 @@ Keep one draft per editor and call its methods serially.
   The store checks the file again before replacing it. External editors can still race the final rename.
 
 
+## Feel it and Link activity (planned in #24)
+
+Use the same `EffectEngine` as the live game and Recording session. Preview takes concrete
+Effects from `Sense4Pc.Device`. It works without a game, a Link or a saved Profile.
+The preview methods return `string?` with null for success and a user-facing reason on failure.
+
+- `engine.TryHaptic(effect)` plays a `HapticEffect.Pulse` or `HapticEffect.Sound` once with its
+  chosen Grips. A later Moment or preview can replace it. Continuous Effects return an error.
+  If audio is unavailable the error is the current `IHapticOutput.Status`.
+- `engine.TryTrigger(trigger, effect)` holds a `TriggerEffect` on `Trigger.Left` or `Trigger.Right`.
+  Call again to update it immediately. The game keeps updating the remembered Effect on that
+  trigger. `engine.StopTryingTrigger(trigger)` restores the latest game Effect or `TriggerEffect.Off`.
+  Stop is safe to repeat. Stop each preview when leaving the editor.
+- A disconnected controller returns `IController.Status` for either preview. A disconnect
+  ends trigger previews. A failed preview leaves the game Effects alone.
+- `IHapticOutput.IsAvailable` is a boolean indicating that the audio stream is ready. Read it
+  on `StatusChanged` and when opening the editor.
+- `engine.LinkActivated` is an `event Action<LinkActivity>`. It carries `GameEvent`, the
+  matched `Link` (a `DraftLink` from the active Profile), and nullable `Grips` for the haptic
+  output. Use the Link's trigger names and Grips to light the parts. This reports Engine
+  decisions, including during replay. Preview, unmatched events and reconnect writes
+  produce no activity. Each matching Moment is reported. Repeated States for the same
+  Link are coalesced, including changing RPM. A different Link, a release or a Profile
+  switch lets the next activation through. Callbacks run on the event's thread.
+
+
 ## Not provided
 
 Don't fake these in shipped UI. Tickets are named where one exists.
@@ -269,6 +295,5 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | List, rename or delete Recordings; the UI can only read the files in `Folder` | none |
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
-| Playing one Effect to try it | #11 |
 | Other Game Events: damage, speed, throttle, brake | #8, #10 |
 | Steam Input setup warnings | #9 |

@@ -155,7 +155,7 @@ Call these from the UI thread.
 | `StartRecording()` | `void` | Starts a new file, `yyyy-MM-dd_HH-mm-ss-fff.jsonl`. Ignored if already recording. |
 | `StopRecording()` | `void` | Ignored if not recording. |
 | `ReplayAsync(path)` | `Task` | Completes when the replay ends, is stopped or fails. Never throws for a bad file. Ignored if already replaying. |
-| `StopReplay()` | `void` | Stops playback. Weapon triggers release after 500 ms without a weapon report. Other trigger Effects hold until the next State. |
+| `StopReplay()` | `void` | Stops playback. Weapon triggers and the light bar clear after 500 ms without their State. Other trigger Effects hold until the next State. |
 
 - Recording and replaying can run at the same time.
 - During a replay, live Game Events still arrive through `Received` but don't reach the controller.
@@ -256,7 +256,7 @@ Keep one draft per editor and call its methods serially.
   and `IsMoment`. A null weapon matches all classes. Use triggers for States and haptics
   for Moments. Existing continuous haptics use States.
 - `draft.Links` lists ordered `DraftLink` rows with `On`, `Weapon`, `LeftTrigger`,
-  `RightTrigger` and `Haptic`. Each output is a nullable Effect name. Haptic parts come
+  `RightTrigger`, `Haptic` and `Lightbar`. Each output is a nullable Effect name. Haptic parts come
   from the Effect's grips. The first matching row wins. Use one row per condition and
   put specific rows before catch-all rows.
 - Use `AddEffect(name, type, values)`, `ChangeEffect(name, type, values)`,

@@ -7,11 +7,13 @@
 struct PlayerState {
     bool inVehicle;
     std::uint32_t weaponGroup;
+    std::uint32_t stars;
 };
 
 class StateReporter {
     std::optional<bool> previousVehicle;
     std::string_view previousWeapon;
+    std::optional<std::uint32_t> previousStars;
     static constexpr std::uint64_t intervalMs = 100;
     std::uint64_t nextRepeat = 0;
 
@@ -37,6 +39,13 @@ public:
         if (repeat || weapon != previousWeapon) {
             previousWeapon = weapon;
             send(weapon);
+        }
+
+        if (player->stars <= 5 && (repeat || previousStars != player->stars)) {
+            previousStars = player->stars;
+            char packet[] = R"({"schemaVersion":1,"type":"wantedLevel","stars":0})";
+            packet[sizeof(packet) - 3] = static_cast<char>('0' + player->stars);
+            send(std::string_view(packet));
         }
     }
 

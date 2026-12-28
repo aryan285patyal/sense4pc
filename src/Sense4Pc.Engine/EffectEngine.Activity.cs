@@ -19,7 +19,9 @@ public sealed partial class EffectEngine
         if (gameEvent is State)
         {
             // Track the last Link per output. A different State can take over the same trigger.
-            var changed = starting;
+            var changed = starting || outputs.Lightbar is not null && _lightbarLink != link;
+            if (outputs.Lightbar is not null)
+                _lightbarLink = link;
             foreach (var trigger in Triggers)
             {
                 if (outputs.For(trigger) is null)

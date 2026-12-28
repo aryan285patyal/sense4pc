@@ -3,6 +3,7 @@
   "profileVersion": 1,
   "game": "gta-v-enhanced",
   "effects": {
+    "wanted-light": { "type": "lightbar", "red": { "from": "stars", "in": [0, 5], "out": [0, 255] }, "green": 0, "blue": 0 },
     "melee-trigger": { "type": "resistance", "position": 5, "strength": 3 },
     "heavy-trigger": { "type": "weapon", "start": 3, "end": 8, "strength": 8 },
     "pistol-trigger": { "type": "weapon", "start": 4, "end": 6, "strength": 6 },
@@ -26,6 +27,7 @@
     { "on": "weaponFired", "when": { "weaponClass": "pistol" }, "haptic": "pistol-shot" },
     { "on": "weaponFired", "when": { "weaponClass": "rifle" }, "haptic": "rifle-shot" },
     { "on": "weaponFired", "when": { "weaponClass": "shotgun" }, "haptic": "shotgun-shot" },
-    { "on": "vehicleTelemetry", "haptic": "engine" }
+    { "on": "vehicleTelemetry", "haptic": "engine" },
+    { "on": "wantedLevel", "lightbar": "wanted-light" }
   ]
 }

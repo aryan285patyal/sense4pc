@@ -35,6 +35,10 @@ Start the [App](linux.md) and play story mode. You can also start the App after 
 and `equippedWeapon` in the log, then `playerInVehicle` when you get into a car and `playerOnFoot` when you get out.
 The log shows changes and skips repeats. It should stay quiet during loading and in the main menu.
 
+The App also logs `wantedLevel` when the star count changes. With the Built-in Profile the light bar
+gets brighter red with each star and goes dark at zero. An existing User Profile can add the
+`wanted-light` Effect and `wantedLevel` Link from the [Built-in Profile](../../src/Sense4Pc.Engine/Profiles/gta-v-enhanced.json).
+
 Switch weapons to check the classes. Fists, grenades and the petrol can report `none`. Melee weapons report `melee`,
 pistols and stun guns report `pistol`, and SMGs, rifles, machine guns and sniper rifles report `rifle`. Shotguns
 report `shotgun` and heavy weapons report `heavy`.

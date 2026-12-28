@@ -15,10 +15,11 @@ int main()
         std::uint32_t group = 0;
         if (!(input >> now >> player))
             return 1;
-        input >> group;
+        std::uint32_t stars = 0;
+        input >> group >> stars;
         std::optional<PlayerState> state;
         if (player != "outside")
-            state = PlayerState{player == "vehicle", group};
+            state = PlayerState{player == "vehicle", group, stars};
         reporter.tick(now, state, [](std::string_view packet) {
             std::cout << packet << '\t';
         });

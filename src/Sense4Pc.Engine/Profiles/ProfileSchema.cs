@@ -95,6 +95,7 @@ public static class ProfileSchema
     internal static JsonObject Effect(bool forEditor = false) => OneOfKind("type", allRequired: true, forEditor: forEditor, optional: ["volume", "grips"], kinds: new Dictionary<string, JsonObject>
     {
         ["off"] = new(),
+        ["lightbar"] = new() { ["red"] = Setting(0, 255), ["green"] = Setting(0, 255), ["blue"] = Setting(0, 255) },
         ["resistance"] = new() { ["position"] = Setting(0, 9), ["strength"] = Setting(1, 8, mappedMin: 0) },
         ["weapon"] = new() { ["start"] = Whole(2, 7), ["end"] = Whole(3, 8), ["strength"] = Setting(1, 8, mappedMin: 0) },
         ["automatic"] = new()
@@ -143,6 +144,7 @@ public static class ProfileSchema
         {
             link["leftTrigger"] = new JsonObject { ["type"] = "string" };
             link["rightTrigger"] = new JsonObject { ["type"] = "string" };
+            link["lightbar"] = new JsonObject { ["type"] = "string" };
         }
         return link;
     }

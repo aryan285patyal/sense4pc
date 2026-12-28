@@ -46,6 +46,8 @@ public sealed partial class EffectEngine
             if (gameEvent is State state)
             {
                 outputs = UpdateState(state, outputs);
+                if (outputs.Lightbar is { } color)
+                    SetLightbar(color);
                 foreach (var trigger in Triggers)
                     if (outputs.For(trigger) is { } effect)
                         SetTrigger(trigger, effect);
@@ -70,7 +72,14 @@ public sealed partial class EffectEngine
             _profile = profile;
             _triggerLinks.Clear();
             _continuousLink = null;
+            _lightbarLink = null;
             var outputs = _states.Select(ResolveState).ToArray();
+            var lightbar = outputs.LastOrDefault(output => output.Lightbar is not null);
+            if (lightbar.Lightbar is not null || _lightbar is not null)
+            {
+                _lightbarLink = lightbar.Link;
+                SetLightbar(lightbar.Lightbar ?? default);
+            }
             foreach (var trigger in Triggers)
             {
                 var effect = outputs.Select(output => output.For(trigger)).LastOrDefault(e => e is not null);
@@ -99,6 +108,8 @@ public sealed partial class EffectEngine
                 _applied.Clear();
                 return;
             }
+            if (_lightbar is { } color)
+                _controller.SetLightbar(color);
             foreach (var trigger in Triggers)
                 if (_triggers.TryGetValue(trigger, out var effect))
                     ApplyTrigger(trigger, effect);

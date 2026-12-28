@@ -7,9 +7,8 @@ public sealed partial class EffectEngine
 {
     private bool _inVehicle;
     private readonly TimeProvider _clock;
-    private static readonly TimeSpan WeaponTimeout = TimeSpan.FromMilliseconds(500);
-    private ITimer? _weaponTimer;
-    private long _lastWeapon;
+    private static readonly TimeSpan StateTimeout = TimeSpan.FromMilliseconds(500);
+    private readonly Dictionary<Type, (ITimer Timer, long LastSeen)> _timeouts = [];
 
     private ProfileOutputs UpdateState(State state, ProfileOutputs outputs)
     {
@@ -41,30 +40,41 @@ public sealed partial class EffectEngine
 
         _states.Add(state);
         if (state is EquippedWeapon || state is PlayerOnFoot && _states.Any(s => s is EquippedWeapon))
-        {
-            _lastWeapon = _clock.GetTimestamp();
-            _weaponTimer ??= _clock.CreateTimer(_ => ExpireWeapon(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            _weaponTimer.Change(WeaponTimeout, Timeout.InfiniteTimeSpan);
-        }
+            RefreshTimeout(typeof(EquippedWeapon));
+        if (outputs.Lightbar is not null)
+            RefreshTimeout(state.GetType());
         return FilterWeaponTriggers(state, outputs);
     }
 
-    // A menu, loading screen or stopped game leaves the adapter silent. Forget the
-    // stale weapon so reconnecting or reloading a Profile can't bring it back.
-    private void ExpireWeapon()
+    private void RefreshTimeout(Type type)
+    {
+        var timer = _timeouts.GetValueOrDefault(type).Timer ??
+            _clock.CreateTimer(_ => ExpireState(type), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _timeouts[type] = (timer, _clock.GetTimestamp());
+        timer.Change(StateTimeout, Timeout.InfiniteTimeSpan);
+    }
+
+    // A menu, loading screen or stopped game leaves the adapter silent. Forget stale
+    // States so reconnecting or reloading a Profile can't bring them back.
+    private void ExpireState(Type type)
     {
         lock (_lock)
         {
-            if (_clock.GetElapsedTime(_lastWeapon) < WeaponTimeout)
+            if (!_timeouts.TryGetValue(type, out var timeout) || _clock.GetElapsedTime(timeout.LastSeen) < StateTimeout)
                 return;
-            _weaponTimer?.Dispose();
-            _weaponTimer = null;
-            if (_states.OfType<EquippedWeapon>().FirstOrDefault() is not { } weapon)
+            _timeouts.Remove(type);
+            timeout.Timer.Dispose();
+            if (_states.FirstOrDefault(s => s.GetType() == type) is not { } state)
                 return;
-            _states.Remove(weapon);
-            if (_inVehicle)
+            _states.Remove(state);
+            var outputs = _profile.Resolve(state);
+            if (outputs.Lightbar is not null && _lightbarLink == outputs.Link)
+            {
+                _lightbarLink = null;
+                SetLightbar(default);
+            }
+            if (state is not EquippedWeapon || _inVehicle)
                 return;
-            var outputs = _profile.Resolve(weapon);
             foreach (var trigger in Triggers)
             {
                 if (outputs.For(trigger) is not null && _triggers.GetValueOrDefault(trigger) == outputs.For(trigger))

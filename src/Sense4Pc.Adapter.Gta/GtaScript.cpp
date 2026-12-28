@@ -78,7 +78,8 @@ std::optional<PlayerState> readPlayer()
     // GET_CURRENT_PED_WEAPON writes the hash through its second argument.
     hook.read(0x3A87E44BB9A01D54, *ped, reinterpret_cast<std::uintptr_t>(&weapon), 1);
     auto group = hook.read(0xC3287EE3050FB74C, weapon); // GET_WEAPONTYPE_GROUP
-    return PlayerState{*inVehicle != 0, group.value_or(0)};
+    auto stars = hook.read(0xE28E54788CE8F12D, *player); // GET_PLAYER_WANTED_LEVEL
+    return PlayerState{*inVehicle != 0, group.value_or(0), stars.value_or(0)};
 }
 
 void sendPacket(std::string_view packet)

@@ -22,8 +22,10 @@ internal sealed class ControllerPage : DockPanel
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(80) };
 
     private readonly ProfileDraft _draft;
+    private readonly ProfileStore _store;
     private readonly StackPanel _prompt = new() { Spacing = 8, Margin = new Thickness(24, 12), IsVisible = false };
     private readonly TextBlock _errors = Text("", 14, Error);
+    private readonly StackPanel _messages = new() { Spacing = 4, Margin = new Thickness(24, 0) };
     private readonly Action _refresh;
     private readonly Button _reopen;
 
@@ -32,6 +34,7 @@ internal sealed class ControllerPage : DockPanel
         _refresh = refresh;
         _reopen = Button("Reopen Profile", refresh);
         _reopen.IsVisible = false;
+        _store = store;
         _draft = store.OpenDraft();
         _timer.Tick += (_, _) => ExpireActivity();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
@@ -41,11 +44,8 @@ internal sealed class ControllerPage : DockPanel
         header.Margin = new Thickness(24, 12);
         var top = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
         top.Children.Add(header);
-        var messages = new StackPanel { Spacing = 4, Margin = new Thickness(24, 0) };
-        foreach (var error in store.Current.Errors.Concat(warnings))
-            messages.Children.Add(Text(error, 14, Error));
-        if (messages.Children.Count != 0)
-            top.Children.Add(new ScrollViewer { MaxHeight = 96, Content = messages });
+        ShowErrors(store.Current.Errors.Concat(warnings));
+        top.Children.Add(new ScrollViewer { MaxHeight = 96, Content = _messages });
         SetDock(top, Dock.Top);
         Children.Add(top);
         var links = new StackPanel { Spacing = 4, Margin = new Thickness(12, 6) };
@@ -113,10 +113,21 @@ internal sealed class ControllerPage : DockPanel
         top.Children.Add(_prompt);
     }
 
+    private void ShowErrors(IEnumerable<string> errors)
+    {
+        _messages.Children.Clear();
+        foreach (var error in errors)
+            _messages.Children.Add(Text(error, 14, Error));
+        _messages.IsVisible = _messages.Children.Count != 0;
+    }
+
     public void ProfileChanged()
     {
-        if (_prompt.IsVisible && _draft.HasConflict)
+        // A read-only page follows external edits. Keep the original draft only
+        // while a reset is awaiting confirmation, so it can't delete a newer file.
+        if (_draft.HasConflict && _prompt.IsVisible && !_store.Game.IsBuiltIn)
         {
+            ShowErrors(_store.Current.Errors);
             _errors.Text = "The Profile changed on disk. Reopen it before resetting.";
             _reopen.IsVisible = true;
             return;

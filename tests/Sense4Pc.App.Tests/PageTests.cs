@@ -100,6 +100,42 @@ public sealed class PageTests : IDisposable
         Click(window, "All games");
         Assert.Contains("Built-in", Text(window));
         CheckCustomizedProfile();
+        CheckExternalChangesDuringReset();
+    }
+
+    private void CheckExternalChangesDuringReset()
+    {
+        var path = Path.Combine(_folder, "gta-v-enhanced.json");
+        File.WriteAllText(path, Profile.BuiltInJson("gta-v-enhanced"));
+        using var store = new ProfileStore(_folder, "gta-v-enhanced");
+        var window = new MainWindow();
+        window.ShowGames([store]);
+        window.Show();
+        store.Start();
+        Click(window, "GTA V Enhanced");
+        Click(window, "Reset to Built-in");
+
+        File.WriteAllText(path, "{");
+        WaitFor(() => store.Current.Errors.Count > 0);
+        var error = Assert.Single(store.Current.Errors);
+        WaitFor(() => Text(window).Contains(error));
+        Assert.Contains("Reopen Profile", Text(window));
+        Assert.True(File.Exists(path));
+
+        File.Delete(path);
+        WaitFor(() => Text(window).Contains("Built-in"));
+        Assert.DoesNotContain("Reset to Built-in", Text(window));
+        Assert.DoesNotContain("Reset", Text(window));
+        Assert.DoesNotContain(error, Text(window));
+
+        void WaitFor(Func<bool> ready)
+        {
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                window.MouseMove(new Point(5, 5));
+                return ready();
+            }, TimeSpan.FromSeconds(5)));
+        }
     }
 
     private void CheckCustomizedProfile()

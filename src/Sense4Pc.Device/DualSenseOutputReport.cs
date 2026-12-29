@@ -17,6 +17,7 @@ public static class DualSenseOutputReport
     private const byte UsbReportId = 0x02;
     private const byte RightTriggerValid = 0x04;
     private const byte LeftTriggerValid = 0x08;
+    private const byte LightbarValid = 0x04;
     private const int RightTriggerOffset = 11;
     private const int LeftTriggerOffset = 22;
     private const int TriggerEffectLength = 11;
@@ -24,6 +25,17 @@ public static class DualSenseOutputReport
     private const byte ModeOff = 0x05;
     private const byte ModeFeedback = 0x21; // the firmware calls constant resistance "feedback"
     private const byte ModeWeapon = 0x25;
+
+    public static byte[] UsbLightbar(LightbarColor color)
+    {
+        var report = new byte[UsbLength];
+        report[0] = UsbReportId;
+        report[2] = LightbarValid;
+        report[45] = color.Red;
+        report[46] = color.Green;
+        report[47] = color.Blue;
+        return report;
+    }
 
     public static byte[] UsbTrigger(Trigger trigger, TriggerEffect effect)
     {

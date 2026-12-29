@@ -27,6 +27,10 @@ With the game closed, open the GTA V Enhanced folder in your Steam library. In S
 
 4. Enable Steam Input under **Controller** (ADR 0005).
 
+The App checks the per-game override in the most recently updated local Steam configuration at startup.
+It warns when the override explicitly disables Steam Input. With the default setting or an unreadable
+configuration, check **Properties → Controller** in Steam directly.
+
 Before playing online, remove the mod files and the launch options above and re-enable BattlEye.
 
 ## Check the connection

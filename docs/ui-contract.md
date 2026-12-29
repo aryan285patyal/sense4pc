@@ -185,6 +185,7 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>` (`VehicleTelemetry` at most once a second), `■ replay finished`, `■ replay stopped`.
 The live and replay logs skip repeated States. Recordings include every received Game Event.
+At startup the App warns in the log when the local Steam configuration explicitly disables Steam Input for GTA V Enhanced.
 
 ## Profiles: `ProfileStore` (on main)
 
@@ -321,4 +322,3 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
 | Other Game Events: damage, speed, throttle, brake | #8, #10 |
-| Steam Input setup warnings | #9 |

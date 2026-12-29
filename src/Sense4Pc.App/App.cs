@@ -35,6 +35,8 @@ internal sealed class App : Application
         _controller = Composition.CreateController();
         _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
+        if (Composition.IsSteamInputDisabledForGta())
+            _window.Log("⚠ Steam Input is disabled for GTA V Enhanced. In Steam, open Properties → Controller and enable Steam Input so GTA doesn't override trigger Effects.");
         SetUpHaptics(_haptics, _window);
         // The only game so far. Choosing by running game needs a Game Adapter to say which one it is.
         _profiles = new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced");

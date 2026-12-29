@@ -9,5 +9,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Sense4Pc.Device/Sense4Pc.Device.csproj" />
+    <ProjectReference Include="../../src/Sense4Pc.Device.Linux/Sense4Pc.Device.Linux.csproj" />
   </ItemGroup>
 </Project>

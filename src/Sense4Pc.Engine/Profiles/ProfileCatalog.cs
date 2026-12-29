@@ -44,6 +44,7 @@ public static class ProfileCatalog
             "playerOnFoot" => ("On foot", "Other"),
             "playerInVehicle" => ("In vehicle", "Vehicles"),
             "vehicleTelemetry" => ("Engine speed", "Vehicles"),
+            "wantedLevel" => ("Wanted level", "Other"),
             _ => (type.Name, "Other"),
         };
         yield return new LinkEvent(on, null, name, group, moment);

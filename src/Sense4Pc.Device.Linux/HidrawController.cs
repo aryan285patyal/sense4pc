@@ -52,6 +52,9 @@ public sealed partial class HidrawController : IController, IDisposable
     public void SetTrigger(Trigger trigger, TriggerEffect effect) =>
         Write(DualSenseOutputReport.UsbTrigger(trigger, effect));
 
+    public void SetLightbar(LightbarColor color) =>
+        Write(DualSenseOutputReport.UsbLightbar(color));
+
     private void Write(byte[] report)
     {
         SafeFileHandle handle;

@@ -78,6 +78,7 @@ a State, the outputs its other Links drive are released.
 | `playerOnFoot` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `playerInVehicle` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `vehicleTelemetry` | State | | `rpm`, 0 to 1 | `leftTrigger`, `rightTrigger`, `haptic` |
+| `wantedLevel` | State | | `stars`, 0 to 5 | `leftTrigger`, `rightTrigger`, `haptic` |
 
 If a `playerInVehicle` Link sets a trigger, add a `playerOnFoot` Link with an `off` Effect to release it, and the other
 way round. When several States drive the same trigger, the latest one wins until ticket #6 adds priorities.

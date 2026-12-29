@@ -185,7 +185,8 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>` (`VehicleTelemetry` at most once a second), `■ replay finished`, `■ replay stopped`.
 The live and replay logs skip repeated States. Recordings include every received Game Event.
-At startup the App warns in the log when the local Steam configuration explicitly disables Steam Input for GTA V Enhanced.
+At startup the App warns when Steam Input is explicitly disabled for GTA V Enhanced. For a default override,
+the log prompts the user to check the Steam setting.
 
 ## Profiles: `ProfileStore` (on main)
 

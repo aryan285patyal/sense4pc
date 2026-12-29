@@ -7,11 +7,11 @@ public sealed class SteamInputTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory().FullName;
 
     [Theory]
-    [InlineData("0", true)]
-    [InlineData("1", false)]
-    [InlineData("2", false)]
-    [InlineData("", false)]
-    public void Warns_only_when_GTA_Enhanced_has_an_explicit_disabled_override(string setting, bool expected)
+    [InlineData("0", SteamInputOverride.Disabled)]
+    [InlineData("1", SteamInputOverride.Default)]
+    [InlineData("2", SteamInputOverride.Enabled)]
+    [InlineData("", SteamInputOverride.Default)]
+    public void Reads_only_the_GTA_Enhanced_override(string setting, SteamInputOverride expected)
     {
         var config = Directory.CreateDirectory(Path.Combine(_root, "userdata", "123", "config"));
         File.WriteAllText(Path.Combine(config.FullName, "localconfig.vdf"), $$"""
@@ -30,13 +30,13 @@ public sealed class SteamInputTests : IDisposable
                 }
             }
             """);
-        Assert.Equal(expected, SteamInput.IsDisabledForGta(_root));
+        Assert.Equal(expected, SteamInput.ReadGtaOverride(_root));
     }
 
     [Fact]
     public void Missing_Steam_files_leave_the_setting_unknown()
     {
-        Assert.False(SteamInput.IsDisabledForGta(_root));
+        Assert.Equal(SteamInputOverride.Unknown, SteamInput.ReadGtaOverride(_root));
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

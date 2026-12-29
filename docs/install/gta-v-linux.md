@@ -27,6 +27,10 @@ With the game closed, open the GTA V Enhanced folder in your Steam library. In S
 
 4. Enable Steam Input under **Controller** (ADR 0005).
 
+The App checks the per-game override in the most recently updated local Steam configuration at startup.
+It warns when the override explicitly disables Steam Input and prompts you to check the setting when GTA
+uses the default. If the configuration is unreadable, check **Properties → Controller** in Steam directly.
+
 Before playing online, remove the mod files and the launch options above and re-enable BattlEye.
 
 ## Check the connection
@@ -34,6 +38,10 @@ Before playing online, remove the mod files and the launch options above and re-
 Start the [App](linux.md) and play story mode. You can also start the App after the game. Look for `playerOnFoot`
 and `equippedWeapon` in the log, then `playerInVehicle` when you get into a car and `playerOnFoot` when you get out.
 The log shows changes and skips repeats. It should stay quiet during loading and in the main menu.
+
+The App also logs `wantedLevel` when the star count changes. With the Built-in Profile the light bar
+gets brighter red with each star and goes dark at zero. An existing User Profile can add the
+`wanted-light` Effect and `wantedLevel` Link from the [Built-in Profile](../../src/Sense4Pc.Engine/Profiles/gta-v-enhanced.json).
 
 Switch weapons to check the classes. Fists, grenades and the petrol can report `none`. Melee weapons report `melee`,
 pistols and stun guns report `pistol`, and SMGs, rifles, machine guns and sniper rifles report `rifle`. Shotguns

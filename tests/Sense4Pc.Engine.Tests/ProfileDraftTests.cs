@@ -82,7 +82,7 @@ public sealed class ProfileDraftTests : IDisposable
         Assert.Null(draft.DeleteEffect("off"));
         Assert.Null(draft.Links.Last().RightTrigger);
         Assert.Null(draft.ChangeLink(draft.Links.Count - 1, link with { LeftTrigger = "pull", RightTrigger = "pull" }));
-        Assert.Null(draft.RemoveLink(0));
+        Assert.Null(draft.RemoveLink(draft.Links.ToList().FindIndex(l => l.RightTrigger == "pistol-trigger")));
         Assert.Empty(draft.Save());
         using var reloaded = new ProfileStore(_folder.Path, _store.Game.Id);
         Assert.Equal("pull", reloaded.OpenDraft().Links.Last().RightTrigger);

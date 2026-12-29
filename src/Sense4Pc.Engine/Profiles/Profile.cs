@@ -34,7 +34,8 @@ public sealed class Profile
         var links = Links.Where(link => link.GameEvent == gameEvent.GetType());
         var match = links.FirstOrDefault(link => link.Matches(gameEvent));
         return new ProfileOutputs(match, TriggerFor(Trigger.Left), TriggerFor(Trigger.Right),
-            match?.Haptic?.Invoke(gameEvent), links.Any(link => link.Haptic is not null));
+            match?.Haptic?.Invoke(gameEvent), links.Any(link => link.Haptic is not null),
+            links.Any(link => link.Lightbar is not null) ? match?.Lightbar?.Invoke(gameEvent) ?? default(LightbarColor) : null);
 
         // A State releases a trigger driven by its type when its matching Link omits that trigger.
         TriggerEffect? TriggerFor(Trigger trigger) =>
@@ -64,7 +65,7 @@ public sealed class Profile
 }
 
 internal readonly record struct ProfileOutputs(
-    ProfileLink? Link, TriggerEffect? Left, TriggerEffect? Right, HapticEffect? Haptic, bool DrivesHaptics)
+    ProfileLink? Link, TriggerEffect? Left, TriggerEffect? Right, HapticEffect? Haptic, bool DrivesHaptics, LightbarColor? Lightbar)
 {
     public TriggerEffect? For(Trigger trigger) => trigger == Trigger.Left ? Left : Right;
 }
@@ -76,7 +77,8 @@ internal sealed record ProfileLink(
     Func<GameEvent, bool> Matches,
     Func<GameEvent, TriggerEffect>? LeftTrigger,
     Func<GameEvent, TriggerEffect>? RightTrigger,
-    Func<GameEvent, HapticEffect>? Haptic)
+    Func<GameEvent, HapticEffect>? Haptic,
+    Func<GameEvent, LightbarColor>? Lightbar)
 {
     public Func<GameEvent, TriggerEffect>? For(Trigger trigger) => trigger == Trigger.Left ? LeftTrigger : RightTrigger;
 }

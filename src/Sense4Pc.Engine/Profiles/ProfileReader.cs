@@ -103,7 +103,8 @@ internal sealed class ProfileReader(string folder)
             ReadCondition(link, gameEvent),
             Output("leftTrigger", ReadTrigger),
             Output("rightTrigger", ReadTrigger),
-            Output("haptic", ReadHaptic));
+            Output("haptic", ReadHaptic),
+            Output("lightbar", ReadLightbar));
 
         T? Output<T>(string output, Func<string, JsonElement, Type, T> read) where T : class
         {
@@ -114,6 +115,16 @@ internal sealed class ProfileReader(string folder)
                 ? read(name, effect, gameEvent)
                 : throw new ProfileException($"there is no Effect named '{name}'"));
         }
+    }
+
+    private static Func<GameEvent, LightbarColor> ReadLightbar(string name, JsonElement effect, Type gameEvent)
+    {
+        if (TypeOf(effect) != "lightbar")
+            throw new ProfileException($"'{name}' is not a light bar Effect");
+        var red = Setting.Read(effect.GetProperty("red"), gameEvent);
+        var green = Setting.Read(effect.GetProperty("green"), gameEvent);
+        var blue = Setting.Read(effect.GetProperty("blue"), gameEvent);
+        return e => new LightbarColor((byte)Round(red.For(e)), (byte)Round(green.For(e)), (byte)Round(blue.For(e)));
     }
 
     private static Func<GameEvent, bool> ReadCondition(JsonElement link, Type gameEvent)
@@ -165,7 +176,7 @@ internal sealed class ProfileReader(string folder)
     private Func<GameEvent, HapticEffect> ReadHaptic(string name, JsonElement effect, Type gameEvent)
     {
         var type = TypeOf(effect);
-        if (type is "off" or "resistance" or "weapon" or "automatic")
+        if (type is "off" or "resistance" or "weapon" or "automatic" or "lightbar")
             throw new ProfileException($"'{name}' is a trigger Effect, not a haptic Effect");
         if (GameEventFields.IsMoment(gameEvent) && type == "continuous")
             throw new ProfileException($"'{name}' is continuous, but this Game Event is a Moment: use a pulse or a sound");

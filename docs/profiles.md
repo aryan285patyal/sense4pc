@@ -34,6 +34,7 @@ Each has a name of your choice, and several Links can use the same one.
 | `type` | For | Settings |
 |---|---|---|
 | `off` | trigger | none: no resistance |
+| `lightbar` | light bar, States | `red`, `green`, `blue` from 0 to 255. All zero turns it off. |
 | `resistance` | trigger | `position` 0-9 (where it starts), `strength` 1-8 |
 | `weapon` | trigger | `start` 2-7, `end` 3-8 (after `start`), `strength` 1-8: gives way with a click |
 | `automatic` | trigger | `start`, `end`, `tickStart`, `hardStrength`, `tickStrength`, `rpm` (see below) |
@@ -78,11 +79,19 @@ a State, the outputs its other Links drive are released.
 | `playerOnFoot` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `playerInVehicle` | State | | | `leftTrigger`, `rightTrigger`, `haptic` |
 | `vehicleTelemetry` | State | | `rpm`, 0 to 1 | `leftTrigger`, `rightTrigger`, `haptic` |
-| `wantedLevel` | State | | `stars`, 0 to 5 | `leftTrigger`, `rightTrigger`, `haptic` |
+| `wantedLevel` | State | | `stars`, 0 to 5 | `leftTrigger`, `rightTrigger`, `haptic`, `lightbar` |
+
+Any State Link can also set `lightbar`. Each color channel can follow a numeric field. The GTA Built-in
+Profile maps `stars` to red intensity, from off at zero stars to full red at five. The light bar clears
+after 500 ms without a report from its State.
+
+Weapon trigger Effects release on entry to a vehicle. Weapon reports during the drive update the remembered
+class without taking over a pedal. On foot, the Engine releases weapon triggers after 500 ms without a weapon
+report, including when GTA pauses in a menu. A fresh report restores the Effect.
 
 If a `playerInVehicle` Link sets a trigger, add a `playerOnFoot` Link with an `off` Effect to release it, and the other
-way round. When several States drive the same trigger, the latest one wins until ticket #6 adds priorities.
+way round. For other competing States, the latest one wins until ticket #6 adds priorities.
 
-A trigger keeps its last Effect if the game stops sending; a `continuous` haptic stops after half a second.
+Other triggers keep their last Effect if the game stops sending. A `continuous` haptic stops after half a second.
 
 One haptic Effect plays at a time: a pulse or sound silences a continuous one until it ends. Mixing is ticket #6.

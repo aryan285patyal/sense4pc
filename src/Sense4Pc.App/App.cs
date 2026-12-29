@@ -35,6 +35,8 @@ internal sealed class App : Application
         _controller = Composition.CreateController();
         _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
+        if (Composition.GtaSteamInputWarning() is { } warning)
+            _window.Log($"⚠ {warning}");
         SetUpHaptics(_haptics, _window);
         // The only game so far. Choosing by running game needs a Game Adapter to say which one it is.
         _profiles = new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced");

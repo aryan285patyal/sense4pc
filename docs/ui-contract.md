@@ -120,6 +120,9 @@ There is no timestamp on a Game Event; the UI stamps it on arrival.
 | `VehicleTelemetry` | State | `Rpm`: engine speed, 0 to 1. Changes with nearly every packet. |
 | `WantedLevel` | State | `Stars`: integer from 0 to 5. The wire name is `wantedLevel`. |
 
+The Engine remembers `EquippedWeapon` in vehicles and releases its triggers on entry. Weapon reports
+in a vehicle leave pedal Effects alone. On foot, a weapon trigger releases after 500 ms of silence.
+
 `GameEventCodec.Encode(gameEvent)` gives the JSON, e.g.
 `{"schemaVersion":1,"type":"equippedWeapon","weaponClass":"pistol"}`. More types will be added, so show an
 unknown one generically instead of failing.
@@ -152,7 +155,7 @@ Call these from the UI thread.
 | `StartRecording()` | `void` | Starts a new file, `yyyy-MM-dd_HH-mm-ss-fff.jsonl`. Ignored if already recording. |
 | `StopRecording()` | `void` | Ignored if not recording. |
 | `ReplayAsync(path)` | `Task` | Completes when the replay ends, is stopped or fails. Never throws for a bad file. Ignored if already replaying. |
-| `StopReplay()` | `void` | Leaves the last trigger Effect on the controller until the next State. |
+| `StopReplay()` | `void` | Stops playback. Weapon triggers and the light bar clear after 500 ms without their State. Other trigger Effects hold until the next State. |
 
 - Recording and replaying can run at the same time.
 - During a replay, live Game Events still arrive through `Received` but don't reach the controller.
@@ -182,6 +185,8 @@ text, or an `IOException` / `UnauthorizedAccessException` if the file can't be r
 The same log also carries normal progress: `● recording to <path>`, `■ recording stopped`,
 `▶ replaying 3 Game Events from <file name>`, `▶ <Game Event JSON>` (`VehicleTelemetry` at most once a second), `■ replay finished`, `■ replay stopped`.
 The live and replay logs skip repeated States. Recordings include every received Game Event.
+At startup the App warns when Steam Input is explicitly disabled for GTA V Enhanced. For a default override,
+the log prompts the user to check the Steam setting.
 
 ## Profiles: `ProfileStore` (on main)
 
@@ -253,7 +258,7 @@ Keep one draft per editor and call its methods serially.
   and `IsMoment`. A null weapon matches all classes. Use triggers for States and haptics
   for Moments. Existing continuous haptics use States.
 - `draft.Links` lists ordered `DraftLink` rows with `On`, `Weapon`, `LeftTrigger`,
-  `RightTrigger` and `Haptic`. Each output is a nullable Effect name. Haptic parts come
+  `RightTrigger`, `Haptic` and `Lightbar`. Each output is a nullable Effect name. Haptic parts come
   from the Effect's grips. The first matching row wins. Use one row per condition and
   put specific rows before catch-all rows.
 - Use `AddEffect(name, type, values)`, `ChangeEffect(name, type, values)`,
@@ -318,4 +323,3 @@ Don't fake these in shipped UI. Tickets are named where one exists.
 | Path of the Recording being made, or replay progress, other than from the log text | none |
 | Which haptic Effect is playing | none |
 | Other Game Events: damage, speed, throttle, brake | #8, #10 |
-| Steam Input setup warnings | #9 |

@@ -2,11 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace Sense4Pc.Engine;
 
-public sealed record DraftLink(string On, string? Weapon = null, string? LeftTrigger = null, string? RightTrigger = null, string? Haptic = null)
+public sealed record DraftLink(string On, string? Weapon = null, string? LeftTrigger = null, string? RightTrigger = null, string? Haptic = null, string? Lightbar = null)
 {
     internal static DraftLink Read(JsonNode row) => new(
         row["on"]!.GetValue<string>(), row["when"]?["weaponClass"]?.GetValue<string>(),
-        row["leftTrigger"]?.GetValue<string>(), row["rightTrigger"]?.GetValue<string>(), row["haptic"]?.GetValue<string>());
+        row["leftTrigger"]?.GetValue<string>(), row["rightTrigger"]?.GetValue<string>(), row["haptic"]?.GetValue<string>(),
+        row["lightbar"]?.GetValue<string>());
 
     internal JsonObject Write()
     {
@@ -19,12 +20,14 @@ public sealed record DraftLink(string On, string? Weapon = null, string? LeftTri
             row["rightTrigger"] = RightTrigger;
         if (Haptic != null)
             row["haptic"] = Haptic;
+        if (Lightbar != null)
+            row["lightbar"] = Lightbar;
         return row;
     }
 
     internal bool Matches(string on, string? weapon) => On == on && Weapon == weapon;
 
-    internal bool Empty => LeftTrigger is null && RightTrigger is null && Haptic is null;
+    internal bool Empty => LeftTrigger is null && RightTrigger is null && Haptic is null && Lightbar is null;
 }
 
 public sealed partial class ProfileDraft
@@ -101,7 +104,7 @@ public sealed partial class ProfileDraft
         for (var i = Rows.Count - 1; i >= 0; i--)
         {
             var row = Rows[i]!.AsObject();
-            foreach (var part in new[] { "leftTrigger", "rightTrigger", "haptic" })
+            foreach (var part in new[] { "leftTrigger", "rightTrigger", "haptic", "lightbar" })
             {
                 if (row[part]?.GetValue<string>() != name)
                     continue;
@@ -140,7 +143,7 @@ public sealed partial class ProfileDraft
             return "Choose at least one Effect for the Link.";
         if (!ProfileCatalog.Events.Any(e => link.Matches(e.On, e.Weapon)))
             return "Choose a supported Game Event.";
-        foreach (var name in new[] { link.LeftTrigger, link.RightTrigger, link.Haptic })
+        foreach (var name in new[] { link.LeftTrigger, link.RightTrigger, link.Haptic, link.Lightbar })
             if (name != null && !Entries.ContainsKey(name))
                 return $"There is no Effect named '{name}'.";
         var previous = index is int i ? links[i] : null;

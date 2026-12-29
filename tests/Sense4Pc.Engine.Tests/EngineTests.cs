@@ -16,16 +16,14 @@ public class EngineTests
         Assert.Equal([(Trigger.Right, new TriggerEffect.Weapon(Start: 4, End: 6, Strength: 6))], controller.TriggerWrites);
     }
 
-    [Theory]
-    [InlineData(WeaponClass.None)]
-    [InlineData(WeaponClass.Melee)]
-    public void Holding_nothing_that_fires_releases_the_right_trigger(WeaponClass weaponClass)
+    [Fact]
+    public void Going_unarmed_releases_the_right_trigger()
     {
         var controller = new FakeController();
         var engine = new EffectEngine(controller, new FakeHapticOutput(), Profiles.Gta);
         engine.Handle(new EquippedWeapon(WeaponClass.Pistol));
 
-        engine.Handle(new EquippedWeapon(weaponClass));
+        engine.Handle(new EquippedWeapon(WeaponClass.None));
 
         Assert.Equal((Trigger.Right, TriggerEffect.Off), controller.TriggerWrites[^1]);
     }

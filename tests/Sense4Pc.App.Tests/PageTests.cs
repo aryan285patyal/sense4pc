@@ -22,7 +22,8 @@ public sealed class PageTests : IDisposable
     [Fact]
     public void Launch_opens_the_game_list_and_the_controller_page_has_a_way_back()
     {
-        AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).WithInterFont().SetupWithoutStarting();
+        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithInterFont().SetupWithoutStarting();
         using var store = new ProfileStore(_folder, "gta-v-enhanced");
         var window = new MainWindow();
         window.Show();
@@ -99,8 +100,28 @@ public sealed class PageTests : IDisposable
         Assert.False(session.IsReplaying);
         Click(window, "All games");
         Assert.Contains("Built-in", Text(window));
+        CheckSmallWindow(store);
         CheckCustomizedProfile();
         CheckExternalChangesDuringReset();
+    }
+
+    private static void CheckSmallWindow(ProfileStore store)
+    {
+        var window = new MainWindow();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        window.ShowGames([store]);
+        window.Show();
+        window.ShowStatus("Connected: DualSense over USB (/dev/hidraw1)");
+        window.ShowHapticsStatus("Haptics on (shared, PipeWire)");
+        Click(window, "GTA V Enhanced");
+        Click(window, "Game Events");
+        Click(window, "Controller settings");
+        var grip = Part(window, "Left grip");
+        grip.BringIntoView();
+        Click(window, "Left grip");
+        Assert.True(grip.IsChecked);
+        Assert.DoesNotContain("Rifle equipped", Text(window));
     }
 
     private void CheckExternalChangesDuringReset()

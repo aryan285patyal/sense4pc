@@ -79,11 +79,10 @@ internal sealed class ControllerPage : DockPanel
         Children.Add(left);
 
         _map = new ControllerMap(Filter) { Margin = new Thickness(0, 18, 24, 0) };
-        var right = new DockPanel();
-        SetDock(_map, Dock.Top);
-        right.Children.Add(_map);
-        right.Children.Add(new ScrollViewer { Content = _details });
-        Children.Add(right);
+        Children.Add(new ScrollViewer
+        {
+            Content = new StackPanel { Children = { _map, _details } },
+        });
         Refresh();
     }
 

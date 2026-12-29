@@ -19,7 +19,8 @@ internal sealed class App : Application
     private GameEventReceiver? _receiver;
     private MainWindow? _window;
     private RecordingSession? _session;
-    private ProfileStore? _profiles;
+    private ProfileStore[] _profiles = [];
+    private bool _shuttingDown;
 
     public override void Initialize()
     {
@@ -36,17 +37,41 @@ internal sealed class App : Application
         _haptics = Composition.CreateHapticOutput();
         _window = new MainWindow();
         SetUpHaptics(_haptics, _window);
-        // The only game so far. Choosing by running game needs a Game Adapter to say which one it is.
-        _profiles = new ProfileStore(ProfileStore.DefaultFolder, "gta-v-enhanced");
-        var engine = new EffectEngine(_controller, _haptics, _profiles.Current.Profile);
-        _profiles.Changed += status => engine.Use(status.Profile);
-        _window.ProfilePanel.Connect(_profiles, _window.Log);
-        _profiles.Start();
-        _session = new RecordingSession(engine, _window.Log);
-        _window.ConnectRecordingButtons(_session);
+
         _controller.StatusChanged += _window.ShowStatus;
         _window.ShowStatus(_controller.Status);
+        SetUpTray(desktop);
+        _window.Show();
+        desktop.ShutdownRequested += (_, _) => Shutdown();
+        base.OnFrameworkInitializationCompleted();
+        _ = LoadGamesAsync(_window, _controller, _haptics);
+    }
 
+    private async Task LoadGamesAsync(MainWindow window, IController controller, IHapticOutput haptics)
+    {
+        var stores = await Task.Run(() => ProfileStore.SupportedGames
+            .Select(id => new ProfileStore(ProfileStore.DefaultFolder, id)).ToArray());
+        if (_shuttingDown)
+        {
+            foreach (var store in stores)
+                store.Dispose();
+            return;
+        }
+        _profiles = stores;
+        // The current Game Events are for GTA. Adapters do not yet identify the running game.
+        var gta = stores.Single(store => store.Game.Id == "gta-v-enhanced");
+        var engine = new EffectEngine(controller, haptics, gta.Current.Profile);
+        gta.Changed += status => engine.Use(status.Profile);
+        window.ShowGames(stores, engine);
+        foreach (var store in stores)
+            store.Start();
+        _session = new RecordingSession(engine, window.Log);
+        window.ConnectRecordingButtons(_session);
+        StartReceiver(window, _session);
+    }
+
+    private void StartReceiver(MainWindow window, RecordingSession session)
+    {
         try
         {
             _receiver = GameEventReceiver.Start();
@@ -55,22 +80,18 @@ internal sealed class App : Application
             _receiver.Received += gameEvent =>
             {
                 if (repeats.IsNews(gameEvent) && logLimit.Allows(gameEvent))
-                    _window.Log($"← {Describe(gameEvent)}");
-                _session.Receive(gameEvent);
+                    window.Log($"← {Describe(gameEvent)}");
+                session.Receive(gameEvent);
             };
-            _receiver.Rejected += reason => _window.Log($"✗ ignored packet: {reason}");
-            _receiver.HandlerFailed += ex => _window.Log($"✗ error handling Game Event: {ex.Message}");
-            _window.Log($"Listening for Game Events on 127.0.0.1:{_receiver.Port}");
+            _receiver.Rejected += reason => window.Log($"✗ ignored packet: {reason}");
+            _receiver.HandlerFailed += ex => window.Log($"✗ error handling Game Event: {ex.Message}");
+            window.Log($"Listening for Game Events on 127.0.0.1:{_receiver.Port}");
         }
         catch (System.Net.Sockets.SocketException ex)
         {
-            _window.Log($"✗ can't listen on 127.0.0.1:{GameEventCodec.DefaultPort}: {ex.Message}. Is sense-4-pc already running?");
+            window.ShowReceiverError(ex.Message);
+            window.Log($"✗ can't listen on 127.0.0.1:{GameEventCodec.DefaultPort}: {ex.Message}. Is sense-4-pc already running?");
         }
-
-        SetUpTray(desktop);
-        _window.Show();
-        desktop.ShutdownRequested += (_, _) => Shutdown();
-        base.OnFrameworkInitializationCompleted();
     }
 
     private static void SetUpHaptics(IHapticOutput haptics, MainWindow window)
@@ -124,9 +145,11 @@ internal sealed class App : Application
 
     private void Shutdown()
     {
+        _shuttingDown = true;
         _receiver?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
         _session?.Dispose();
-        _profiles?.Dispose();
+        foreach (var store in _profiles)
+            store.Dispose();
         (_haptics as IDisposable)?.Dispose();
         (_controller as IDisposable)?.Dispose();
     }

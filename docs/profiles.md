@@ -1,11 +1,13 @@
 # Profiles
 
-A Profile is a JSON file that decides how one game feels. The Built-in Profile ships with the App. Press
-**Customize** to copy it to `~/.config/sense-4-pc/profiles/<game>.json`; from then on your copy is used instead.
+A Profile is a JSON file that decides how one game feels. The Built-in Profile ships with the App.
+To customize it, copy the game's JSON from `src/Sense4Pc.Engine/Profiles/` to
+`~/.config/sense-4-pc/profiles/<game>.json` and edit your copy. The App shows the game as **Customized**.
 Saving it applies it within a second. If it has a mistake, the App says where, and the last version that worked
-stays active. Delete the file to go back to the Built-in Profile.
+stays active. Choose **Reset to Built-in** on the controller page to remove the User Profile and its referenced WAV files.
 
-`profile.schema.json` next to it lets editors such as VS Code complete and check names and values.
+A manual copy only needs the game file. If you already have `profile.schema.json` next to it,
+editors such as VS Code can complete and check names and values.
 
 ```json
 {

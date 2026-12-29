@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/Sense4Pc.App/Sense4Pc.App.csproj" />
+    <Compile Include="../Sense4Pc.Engine.Tests/FakeController.cs" Link="FakeController.cs" />
+    <Compile Include="../Sense4Pc.Engine.Tests/FakeHapticOutput.cs" Link="FakeHapticOutput.cs" />
+  </ItemGroup>
+</Project>
